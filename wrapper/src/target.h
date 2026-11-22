@@ -312,6 +312,9 @@ struct Target {
   // <execDir>/.., where ./build_gcc.sh installs GCC. Not relative to the
   // SDK: an SDK given with -isysroot and the like can be anywhere.
   std::string gccInstallDir() const;
+  bool findGCCInstallation(Arch arch);
+  std::string gccLibDir(Arch arch) const;
+  std::string gccLibstdcxxDir(Arch arch) const;
   void addGCCRuntimeLibs(Arch arch);
   void setTriple(bool useAarch64InsteadOfArm64 = false);
   bool setup();

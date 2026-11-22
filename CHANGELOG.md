@@ -33,6 +33,9 @@ All notable changes to OSXCross, newest first.
   - The warning about include paths of the host, such as `/usr/include`, now also covers  
     `-idirafter`, `-iquote`, `-iframework` and `-F`, in all their spellings.  
     `OSXCROSS_NO_INCLUDE_PATH_WARNINGS=1` silences these warnings as well.
+  - `g++-libc++` now links programs that use `thread_local` with GCC 12 or later. Previously, they  
+    failed with `undefined symbol: __emutls_get_address`. GCC before 12 still cannot link them,  
+    since it has no `libemutls_w.a`.
 
 
 ## v3.2.0

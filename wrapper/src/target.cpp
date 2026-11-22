@@ -830,6 +830,64 @@ std::string Target::gccInstallDir() const {
   return execDir + "/..";
 }
 
+// Sets gccTriple and gccVersionDir to the GCC that ./build_gcc.sh installed
+// for arch. Its triple is the one GCC was built for, not the one of the
+// tool: x86_64-apple-darwin27-clang++-gstdc++ -arch arm64 uses
+// aarch64-apple-darwin27. The highest installed version wins. Returns false
+// if there is none for arch.
+bool Target::findGCCInstallation(Arch arch) {
+  Arch gccInstallArch;
+
+  switch (arch) {
+  case Arch::ARM64:
+    gccInstallArch = Arch::AARCH64;
+    break;
+  case Arch::I386:
+  case Arch::X86_64:
+    // i386 is a multilib of the x86_64 GCC installation.
+    gccInstallArch = Arch::X86_64;
+    break;
+  default:
+    return false;
+  }
+
+  const std::string installTriple =
+      makeTriple(gccInstallArch, vendor, targetOS);
+
+  // The directory name is kept as it is, since it cannot be rebuilt from
+  // the version: "16" and "16.0.0" are the same version.
+  std::vector<std::pair<GCCVersion, std::string>> v;
+
+  for (const std::string &entry :
+       listFiles(gccInstallDir() + "/" + installTriple + "/include/c++")) {
+    if (entry[0] != '.')
+      v.push_back(std::make_pair(parseGCCVersion(entry.c_str()), entry));
+  }
+
+  if (v.empty())
+    return false;
+
+  std::sort(v.begin(), v.end());
+  gccTriple = installTriple;
+  gccVersionDir = v.back().second;
+  return true;
+}
+
+// The directory of libgcc and libemutls_w of the GCC found by
+// findGCCInstallation(). The i386 libraries are a multilib of the x86_64 GCC
+// installation.
+std::string Target::gccLibDir(Arch arch) const {
+  return gccInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
+         (arch == Arch::I386 ? "/i386" : "");
+}
+
+// The directory of libstdc++ and libsupc++ of the GCC found by
+// findGCCInstallation().
+std::string Target::gccLibstdcxxDir(Arch arch) const {
+  return gccInstallDir() + "/" + gccTriple + "/lib" +
+         (arch == Arch::I386 ? "/i386" : "");
+}
+
 // Links the libstdc++ and libgcc installed by ./build_gcc.sh (clang++-gstdc++)
 // instead of the default libraries:
 //
@@ -841,11 +899,8 @@ void Target::addGCCRuntimeLibs(Arch arch) {
   assert(stdlib == Stdlib::LIBSTDCXX && useGCCLibs);
   assert(!gccTriple.empty());
 
-  const std::string multilib = arch == Arch::I386 ? "/i386" : "";
-  const std::string libgccDir = gccInstallDir() + "/lib/gcc/" + gccTriple +
-                                "/" + gccVersionDir + multilib;
-  const std::string libstdcxxDir = gccInstallDir() + "/" + gccTriple + "/lib" +
-                                   multilib;
+  const std::string libgccDir = gccLibDir(arch);
+  const std::string libstdcxxDir = gccLibstdcxxDir(arch);
   const bool dynamic = !useStaticGCCRuntime();
 
   wrapperArgs.push_back("-nodefaultlibs");
@@ -1067,17 +1122,6 @@ bool Target::setup() {
       break;
 
     if (useGCCLibs) {
-      // Use libs from './build_gcc.sh' installation
-
-      cxxHeaderPath = gccInstallDir() + "/";
-
-      // Build the target triple name we BUILD for - not what triple has been
-      // invoked.
-      // i.e. x86_64-apple-darwin27-clang++-gstdc++ -arch arm64
-      //      -> results in aarch64-apple-darwin27
-
-      Arch cxxBuildArch;
-
       if (archs.size() > 1) { // TODO: should probably check earlier for this
         err << "clang++-gstdc++ does not support multiple architectures in "
               "one invocation"
@@ -1085,50 +1129,15 @@ bool Target::setup() {
         return false;
       }
 
-      switch (archs[0]) {
-      case Arch::ARM64:
-        cxxBuildArch = Arch::AARCH64;
-        break;
-      case Arch::I386:
-      case Arch::X86_64:
-        // i386 is a multilib of the x86_64 GCC installation;
-        cxxBuildArch = Arch::X86_64;
-        break;
-      default:
-        err << "clang++-gstdc++ does not support architecture '"
-            << getArchName(archs[0]) << "'" << err.endl();
-        return false;
-      }
-      const std::string cxxBuildTriple =
-          makeTriple(cxxBuildArch, vendor, targetOS);
-
-      cxxHeaderPath += cxxBuildTriple;
-      cxxHeaderPath += "/include/c++";
-
-      // The highest installed GCC version wins.
-      // The directory name is kept as it is, since it cannot be rebuilt from
-      // the version: "16" and "16.0.0" are the same version.
-      std::vector<std::pair<GCCVersion, std::string>> v;
-
-      for (const std::string &entry : listFiles(cxxHeaderPath)) {
-        if (entry[0] != '.')
-          v.push_back(std::make_pair(parseGCCVersion(entry.c_str()), entry));
-      }
-
-      if (v.empty()) {
+      if (!findGCCInstallation(archs[0])) {
         err << "'-foc-use-gcc-libstdc++' requires gcc to be installed "
                "(./build_gcc.sh)" << err.endl();
         return false;
       }
 
-      std::sort(v.begin(), v.end());
-      gccVersionDir = v.back().second;
-      gccTriple = cxxBuildTriple;
-
-      cxxHeaderPath += "/";
-      cxxHeaderPath += gccVersionDir;
-
-      cxxHeaderSubDirs.push_back(cxxBuildTriple);
+      cxxHeaderPath = gccInstallDir() + "/" + gccTriple + "/include/c++/" +
+                      gccVersionDir;
+      cxxHeaderSubDirs.push_back(gccTriple);
     } else {
       // Use SDK libs
       if (sdk.version <= OSVersion(10, 5))
@@ -1220,11 +1229,42 @@ bool Target::setup() {
 
     if (isCXX() && stdlib == Stdlib::LIBCXX) {
       wrapperArgs.push_back("-nostdinc++");
-      wrapperArgs.push_back("-nodefaultlibs");
+
+      // GCC is always the one installed by ./build_gcc.sh.
+      if (!findGCCInstallation(primaryArch)) {
+        err << "the GCC of ./build_gcc.sh is not installed for '"
+            << getArchName(primaryArch) << "'" << err.endl();
+        return false;
+      }
+
+      // -nodefaultlibs also drops libgcc, which provides the helper of
+      // emulated TLS (___emutls_get_address). GCC 13 added -nostdlib++, which
+      // leaves out only libstdc++.
+      const GCCVersion version = parseGCCVersion(gccVersionDir.c_str());
+      const bool noStdlibXX = version >= GCCVersion(13, 0);
+
+      if (getDebugLevel() > 0)
+        dbg << "GCC " << gccVersionDir << ": "
+            << (noStdlibXX ? "-nostdlib++" : "-nodefaultlibs") << dbg.endl();
+
+      wrapperArgs.push_back(noStdlibXX ? "-nostdlib++" : "-nodefaultlibs");
 
       if (!isGCH()) {
-        wrapperArgs.push_back("-lc");
+        if (!noStdlibXX)
+          wrapperArgs.push_back("-lc");
+
         wrapperArgs.push_back("-lc++");
+
+        // Put back what -nodefaultlibs dropped, as GCC links it. Since GCC
+        // 12, the helper of emulated TLS is in libemutls_w; before, it was in
+        // libgcc_eh, which also has an unwinder and is left out with libc++.
+        if (!noStdlibXX) {
+          if (fileExists(gccLibDir(primaryArch) + "/libemutls_w.a"))
+            wrapperArgs.push_back("-lemutls_w");
+
+          wrapperArgs.push_back("-lgcc");
+        }
+
         if (sdk.version <= OSVersion(10, 13)) {
           // SDK 10.14 does not have -lgcc_s anymore
           wrapperArgs.push_back("-lgcc_s.10.5");
