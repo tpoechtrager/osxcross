@@ -316,6 +316,16 @@ Parser options = {{
    ParseMode::FORWARD},
   {"--include-directory", checkIncludePath,
    ValueMode::SEPARATE | ValueMode::EQUALS, ParseMode::FORWARD},
+  {"--include-directory-after", checkIncludePath,
+   ValueMode::SEPARATE | ValueMode::EQUALS, ParseMode::FORWARD},
+  {"-idirafter", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
+   ParseMode::FORWARD},
+  {"-iquote", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
+   ParseMode::FORWARD},
+  {"-iframework", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
+   ParseMode::FORWARD},
+  {"-F", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
+   ParseMode::FORWARD},
 
   // The SDK (see Target::determineSDK()). Consumed: setup() passes the SDK
   // in use as -isysroot.

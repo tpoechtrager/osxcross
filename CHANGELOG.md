@@ -30,6 +30,9 @@ All notable changes to OSXCross, newest first.
     `-arch` of the compile. Previously, `x86_64-apple-darwin10-clang++ -arch i386` used the x86_64  
     `c++config.h`, and `i386-apple-darwin10-clang++` looked for a directory that the SDK does not  
     have.
+  - The warning about include paths of the host, such as `/usr/include`, now also covers  
+    `-idirafter`, `-iquote`, `-iframework` and `-F`, in all their spellings.  
+    `OSXCROSS_NO_INCLUDE_PATH_WARNINGS=1` silences these warnings as well.
 
 
 ## v3.2.0
