@@ -36,6 +36,9 @@ All notable changes to OSXCross, newest first.
   - `g++-libc++` now links programs that use `thread_local` with GCC 12 or later. Previously, they  
     failed with `undefined symbol: __emutls_get_address`. GCC before 12 still cannot link them,  
     since it has no `libemutls_w.a`.
+  - `xcrun --show-sdk-version` and `xcodebuild -version -sdk <sdk>` now fail with  
+    `unable to lookup item 'SDKVersion' in SDK '<path>'` for an SDK of unknown version, instead of  
+    printing `0.0`.
 
 
 ## v3.2.0

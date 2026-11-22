@@ -117,6 +117,23 @@ int sdkInfo(Target &target) {
   if (!determineSDKFromOption(target, sdkOption))
     return UsageError;
 
+  // An SDK whose version is unknown has no SDKVersion and no
+  // PlatformVersion; do not print "0.0" for them.
+  if (!target.sdk.version.num()) {
+    bool needsVersion = keys.empty();
+
+    for (const char *key : keys) {
+      if (!strcmp(key, "SDKVersion") || !strcmp(key, "PlatformVersion"))
+        needsVersion = true;
+    }
+
+    if (needsVersion) {
+      err << "xcodebuild: error: unable to lookup item 'SDKVersion' in SDK '"
+          << target.sdk.path << "'" << err.endl();
+      return UsageError;
+    }
+  }
+
   const std::string sdkVersion = target.sdk.version.shortStr();
 
   // The keys in the order of Apple's block, then those of
