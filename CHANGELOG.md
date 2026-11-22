@@ -23,6 +23,9 @@ All notable changes to OSXCross, newest first.
     and failed. The other `PKG_CONFIG_*` variables are still ignored with a warning.
   - `pkg-config`: Also searches `share/pkgconfig` of the installed MacPorts packages, so packages  
     such as `xorg-xorgproto` are found. (#249)
+  - `clang++-gstdc++` and `-foc-use-gcc-libstdc++` now work with a GCC built with  
+    `--with-gcc-major-version-only`, whose headers are in `include/c++/16`. Previously, they failed  
+    with `cannot find libstdc++ headers`.
 
 
 ## v3.2.0

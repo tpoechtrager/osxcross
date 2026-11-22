@@ -843,7 +843,7 @@ void Target::addGCCRuntimeLibs(Arch arch) {
 
   const std::string multilib = arch == Arch::I386 ? "/i386" : "";
   const std::string libgccDir = gccInstallDir() + "/lib/gcc/" + gccTriple +
-                                "/" + gccVersion.str() + multilib;
+                                "/" + gccVersionDir + multilib;
   const std::string libstdcxxDir = gccInstallDir() + "/" + gccTriple + "/lib" +
                                    multilib;
   const bool dynamic = !useStaticGCCRuntime();
@@ -1106,11 +1106,13 @@ bool Target::setup() {
       cxxHeaderPath += "/include/c++";
 
       // The highest installed GCC version wins.
-      std::vector<GCCVersion> v;
+      // The directory name is kept as it is, since it cannot be rebuilt from
+      // the version: "16" and "16.0.0" are the same version.
+      std::vector<std::pair<GCCVersion, std::string>> v;
 
       for (const std::string &entry : listFiles(cxxHeaderPath)) {
         if (entry[0] != '.')
-          v.push_back(parseGCCVersion(entry.c_str()));
+          v.push_back(std::make_pair(parseGCCVersion(entry.c_str()), entry));
       }
 
       if (v.empty()) {
@@ -1120,11 +1122,11 @@ bool Target::setup() {
       }
 
       std::sort(v.begin(), v.end());
-      gccVersion = v.back();
+      gccVersionDir = v.back().second;
       gccTriple = cxxBuildTriple;
 
       cxxHeaderPath += "/";
-      cxxHeaderPath += gccVersion.str();
+      cxxHeaderPath += gccVersionDir;
 
       cxxHeaderSubDirs.push_back(cxxBuildTriple);
     } else {
