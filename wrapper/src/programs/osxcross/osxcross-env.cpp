@@ -39,15 +39,22 @@ namespace program {
 namespace osxcross {
 
 int env(int argc, char **argv, Target &) {
+  // An unset PATH is the same as an empty one: the new PATH then only
+  // holds the osxcross bin directory.
   const char *oldPath = getenv("PATH");
+  const bool pathUnset = !oldPath;
 
-  if (!oldPath)
-    abort();
+  if (pathUnset)
+    oldPath = "";
 
   const std::string execDir = getExecutableDir();
 
   if (execDir.empty())
     exit(EXIT_FAILURE);
+
+  if (pathUnset)
+    warn << "PATH is not set, so the new PATH only holds " << execDir
+         << warn.endl();
 
   if (argc <= 1) {
     const std::string parentName = getParentProcessName();

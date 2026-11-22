@@ -9,6 +9,8 @@ All notable changes to OSXCross, newest first.
 - wrapper:
   - With Clang before 17 and SDK 14 or later, `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__` now has  
     Clang's value for deployment targets below 10.10, such as `1090` for 10.9, not `100900`.
+  - `osxcross-env`: No longer aborts when `PATH` is not set; it warns and prints a `PATH` with only  
+    the `bin` directory of OSXCross.
 
 
 ## v3.2.0
