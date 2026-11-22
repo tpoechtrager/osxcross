@@ -59,14 +59,28 @@ int sw_vers(int argc, char **argv, Target &target) {
     return osNum;
   };
 
+  // Apple's sw_vers reports "macOS" from 11.0 on and "Mac OS X" before.
+  auto getProductName = [&]()->const char * {
+    return getProductVer() >= OSVersion(11, 0) ? "macOS" : "Mac OS X";
+  };
+
+  // Apple accepts both -name and --name; the latter is the documented form
+  // since macOS 11.
+  auto isOption = [](const char *arg, const char *name)->bool {
+    return (arg[0] == '-' && !strcmp(arg + 1, name)) ||
+           (arg[0] == '-' && arg[1] == '-' && !strcmp(arg + 2, name));
+  };
+
   if (argc == 2) {
     std::stringstream str;
 
-    if (!strcmp(argv[1], "-productName")) {
-      str << "Mac OS X";
-    } else if (!strcmp(argv[1], "-productVersion")) {
-      str << getProductVer().shortStr();
-    } else if (!strcmp(argv[1], "-buildVersion")) {
+    if (isOption(argv[1], "productName")) {
+      str << getProductName();
+    } else if (isOption(argv[1], "productVersion")) {
+      str << getProductVer().displayStr();
+    } else if (isOption(argv[1], "productVersionExtra")) {
+      // Empty unless a Rapid Security Response is installed.
+    } else if (isOption(argv[1], "buildVersion")) {
       str << "0CFFFF";
     } else {
       return 1;
@@ -74,8 +88,9 @@ int sw_vers(int argc, char **argv, Target &target) {
 
     std::cout << str.str() << std::endl;
   } else if (argc == 1) {
-    std::cout << "ProductName:    Mac OS X" << std::endl;
-    std::cout << "ProductVersion: " << getProductVer().shortStr() << std::endl;
+    std::cout << "ProductName:    " << getProductName() << std::endl;
+    std::cout << "ProductVersion: " << getProductVer().displayStr()
+              << std::endl;
     std::cout << "BuildVersion:   0CFFFF" << std::endl;
   }
 

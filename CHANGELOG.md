@@ -10,6 +10,9 @@ All notable changes to OSXCross, newest first.
   - `pkg-config`: A `.pc` file in your own path (`OSXCROSS_PKG_CONFIG_PATH`, or `PKG_CONFIG_PATH`  
     with `OSXCROSS_PKG_CONFIG_USE_NATIVE_VARIABLES`) now wins over one with the same name from the  
     installed MacPorts packages. (#132)
+  - `sw_vers`: Prints the patch level of the version when it is not 0, as in `10.13.6`, and  
+    `Mac OS X` as `ProductName` before 11.0. Also accepts the options in the form `--productName`  
+    and `--productVersionExtra`.
 
 ### Fixed
 
