@@ -68,7 +68,10 @@ struct Value {
 // false and resets value to NONE. Values nested more than 64 levels deep
 // are rejected. Binary input is also subject to an expansion budget.
 //
-// XML input is expected to be UTF-8, with an optional byte order mark.
+// XML input must be UTF-8, with an optional byte order mark; other bytes are
+// an error. The characters are otherwise taken as they are, as CoreFoundation
+// does: control characters, U+FFFE and U+FFFF are accepted, and CR LF and CR
+// stay in the text.
 // The optional <plist> wrapper may have attributes. Value and key elements
 // must be attribute-free. Whitespace, comments, processing instructions
 // and DOCTYPE declarations are skipped between elements and after the

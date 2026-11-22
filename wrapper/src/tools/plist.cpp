@@ -206,6 +206,57 @@ std::string trim(const std::string &text) {
   return text.substr(first, text.find_last_not_of(space) - first + 1);
 }
 
+// True if text is UTF-8: no truncated or stray bytes, no overlong forms,
+// surrogates or values above U+10FFFF. Python's plistlib and Apple's plutil
+// reject such documents; the other characters and the line ends are taken
+// as they are, as CoreFoundation does.
+bool isUTF8(const std::string &text) {
+  for (size_t i = 0; i < text.size();) {
+    const unsigned char c = static_cast<unsigned char>(text[i]);
+
+    if (c < 0x80) {
+      ++i;
+      continue;
+    }
+
+    size_t length;
+    unsigned code;
+
+    if (c >= 0xC2 && c <= 0xDF) {
+      length = 2;
+      code = c & 0x1F;
+    } else if ((c & 0xF0) == 0xE0) {
+      length = 3;
+      code = c & 0x0F;
+    } else if (c >= 0xF0 && c <= 0xF4) {
+      length = 4;
+      code = c & 0x07;
+    } else {
+      return false;
+    }
+
+    if (i + length > text.size())
+      return false;
+
+    for (size_t j = 1; j < length; ++j) {
+      const unsigned char next = static_cast<unsigned char>(text[i + j]);
+
+      if ((next & 0xC0) != 0x80)
+        return false;
+
+      code = code << 6 | (next & 0x3F);
+    }
+
+    if ((length == 3 && code < 0x800) || (length == 4 && code < 0x10000) ||
+        code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF))
+      return false;
+
+    i += length;
+  }
+
+  return true;
+}
+
 // An <integer>: decimal with an optional sign, or hexadecimal with "0x",
 // from -2^63 to 2^64 - 1, the same range as in binary property lists.
 bool isInteger(const std::string &text) {
@@ -796,7 +847,8 @@ struct BinaryParser {
     case 0xC: { // set
       std::vector<uint64_t> refs;
 
-      if (!readCount(nibble, pos, count) ||
+      // Like XML: at most MaxDepth containers inside each other.
+      if (depth >= MaxDepth || !readCount(nibble, pos, count) ||
           !reserveValues(count) || !readRefs(pos, count, refs))
         return false;
 
@@ -814,8 +866,9 @@ struct BinaryParser {
       std::vector<uint64_t> refs;
 
       // A key is a value of its own while it is read.
-      if (!readCount(nibble, pos, count) || count > UINT64_MAX / 2 ||
-          !reserveValues(2 * count) || !readRefs(pos, 2 * count, refs))
+      if (depth >= MaxDepth || !readCount(nibble, pos, count) ||
+          count > UINT64_MAX / 2 || !reserveValues(2 * count) ||
+          !readRefs(pos, 2 * count, refs))
         return false;
 
       value.type = Value::DICT;
@@ -964,8 +1017,12 @@ bool parse(const std::string &data, Value &value) {
     BinaryParser parser(data);
     ok = !data.compare(0, 8, "bplist00") && parser.parseDocument(result);
   } else {
-    XMLParser parser(data);
-    ok = parser.parseDocument(result);
+    ok = isUTF8(data);
+
+    if (ok) {
+      XMLParser parser(data);
+      ok = parser.parseDocument(result);
+    }
   }
 
   // value is replaced only now, as data may be part of it.

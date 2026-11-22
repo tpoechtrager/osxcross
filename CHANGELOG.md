@@ -42,6 +42,8 @@ All notable changes to OSXCross, newest first.
   - `xcrun --show-sdk-version` and `xcodebuild -version -sdk <sdk>` now fail with  
     `unable to lookup item 'SDKVersion' in SDK '<path>'` for an SDK of unknown version, instead of  
     printing `0.0`.
+  - Plists that are not valid UTF-8 are now rejected, and binary plists allow 64 nested containers,  
+    as XML plists do.
 
 
 ## v3.2.0
