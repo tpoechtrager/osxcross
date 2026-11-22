@@ -26,6 +26,10 @@ All notable changes to OSXCross, newest first.
   - `clang++-gstdc++` and `-foc-use-gcc-libstdc++` now work with a GCC built with  
     `--with-gcc-major-version-only`, whose headers are in `include/c++/16`. Previously, they failed  
     with `cannot find libstdc++ headers`.
+  - With an SDK that has libstdc++ (up to 10.13), the C++ headers for the architecture now match the  
+    `-arch` of the compile. Previously, `x86_64-apple-darwin10-clang++ -arch i386` used the x86_64  
+    `c++config.h`, and `i386-apple-darwin10-clang++` looked for a directory that the SDK does not  
+    have.
 
 
 ## v3.2.0

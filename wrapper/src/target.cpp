@@ -1136,7 +1136,11 @@ bool Target::setup() {
       else
         cxxHeaderPath = sdk.path + "/usr/include/c++/4.2.1";
 
-      cxxHeaderSubDirs.push_back(makeTriple(primaryArch, vendor, targetOS));
+      // The directory with the headers of the architecture (SDK 10.6:
+      // i686-apple-darwin10 and its subdirectory x86_64) is not added:
+      // Clang knows these names and chooses by the architecture of each
+      // compile, which a name made from the tool and its Darwin version
+      // cannot.
     }
 
     cxxHeaderSubDirs.push_back("backward");
