@@ -451,8 +451,10 @@ std::string getDirName(const std::string &file) {
 
 void stripFileName(std::string &path) {
   size_t lastPathDiv = path.find_last_of(PathDiv);
-  if (lastPathDiv != 0 && lastPathDiv != std::string::npos)
-    path.resize(lastPathDiv);
+
+  // The directory of "/clang" is the root directory.
+  if (lastPathDiv != std::string::npos)
+    path.resize(lastPathDiv ? lastPathDiv : 1);
 }
 
 const char *getFileName(const char *file) {
