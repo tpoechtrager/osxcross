@@ -167,7 +167,7 @@ Target::Target()
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), skipIntrinsicHeaders(),
       stdlib(Stdlib::UNSET), useGCCLibs(), language(), linking(true),
-      useResponseFile() {
+      useResponseFile(), qUnusedAdded() {
   execDir = getExecutableDir();
 
   if (execDir.empty()) {
@@ -817,6 +817,55 @@ bool Target::findClangIntrinsicHeadersAndVersion(std::string &path) {
   return found(intrinDir, cv);
 }
 
+void Target::addWrapperArg(const std::string &arg) {
+  wrapperArgs.push_back(arg);
+}
+
+void Target::addWrapperArgs(const StringVector &args) {
+  wrapperArgs.insert(wrapperArgs.end(), args.begin(), args.end());
+}
+
+// Adds args to dest as options that the compiler may not use, for example
+// -nostdinc++ when only linking. Clang warns about an unused option, which
+// -Werror makes an error, but not about the user's unused options if these are
+// the only ones that it ignores: Clang 14 added --start-no-unused-arguments
+// and --end-no-unused-arguments for that. The options stay together, so an
+// option with a separate value belongs in one call. GCC does not warn. Clang
+// before 14 gets -Qunused-arguments once, which hides the unused options of
+// the user as well.
+void Target::addMaybeUnusedArgs(StringVector &dest, const std::string *first,
+                                const std::string *last) {
+  if (first == last)
+    return;
+
+  if (isClang() && clangVersion >= ClangVersion(14, 0)) {
+    dest.push_back("--start-no-unused-arguments");
+    dest.insert(dest.end(), first, last);
+    dest.push_back("--end-no-unused-arguments");
+    return;
+  }
+
+  dest.insert(dest.end(), first, last);
+
+  // It applies to the whole command line, so once is enough.
+  if (isClang() && !qUnusedAdded) {
+    dest.push_back("-Qunused-arguments");
+    qUnusedAdded = true;
+  }
+}
+
+void Target::addMaybeUnusedArgs(StringVector &dest, const StringVector &args) {
+  addMaybeUnusedArgs(dest, args.data(), args.data() + args.size());
+}
+
+void Target::addMaybeUnusedWrapperArgs(const StringVector &args) {
+  addMaybeUnusedArgs(wrapperArgs, args);
+}
+
+void Target::addMaybeUnusedWrapperArg(const std::string &arg) {
+  addMaybeUnusedArgs(wrapperArgs, &arg, &arg + 1);
+}
+
 // The GCC runtime is linked statically, unless the user asks for the shared
 // one.
 static bool useStaticGCCRuntime() {
@@ -903,25 +952,26 @@ void Target::addGCCRuntimeLibs(Arch arch) {
   const std::string libstdcxxDir = gccLibstdcxxDir(arch);
   const bool dynamic = !useStaticGCCRuntime();
 
-  wrapperArgs.push_back("-nodefaultlibs");
+  // Clang does not use these options when only compiling.
+  StringVector args;
+
+  args.push_back("-nodefaultlibs");
 
   if (dynamic) {
-    wrapperArgs.push_back("-L");
-    wrapperArgs.push_back(libgccDir);
-    wrapperArgs.push_back("-L");
-    wrapperArgs.push_back(libstdcxxDir);
+    args.push_back("-L");
+    args.push_back(libgccDir);
+    args.push_back("-L");
+    args.push_back(libstdcxxDir);
   }
 
   auto addLib = [&](const std::string &dir, const char *lib) {
     if (dynamic) {
-      wrapperArgs.push_back("-l");
-      wrapperArgs.push_back(lib);
+      args.push_back("-l");
+      args.push_back(lib);
     } else {
-      wrapperArgs.push_back(dir + "/lib" + lib + ".a");
+      args.push_back(dir + "/lib" + lib + ".a");
     }
   };
-
-  wrapperArgs.push_back("-Qunused-arguments");
 
   addLib(libstdcxxDir, "stdc++");
   addLib(libstdcxxDir, "supc++");
@@ -939,13 +989,15 @@ void Target::addGCCRuntimeLibs(Arch arch) {
     addLib(libgccDir, "gcc_eh");
   }
 
-  wrapperArgs.push_back("-lc");
+  args.push_back("-lc");
 
   // Fix #484: Clang can emit compact-unwind-only frames.
   // Preserve them for the system unwinder; the legacy GCC unwinder needs
   // DWARF instead. ld64.lld does not implement -no_compact_unwind.
   if (!useSystemUnwinder && !buildFlavor.isLLVM())
-    wrapperArgs.push_back("-Wl,-no_compact_unwind");
+    args.push_back("-Wl,-no_compact_unwind");
+
+  addMaybeUnusedWrapperArgs(args);
 }
 
 std::string makeTriple(Arch arch, const char *vendor, const std::string &target,
@@ -1173,19 +1225,18 @@ bool Target::setup() {
   // the user can override most of what is set here.
   //
 
-  wrapperArgs.push_back(compilerArgv0);
+  addWrapperArg(compilerArgv0);
 
   std::string clangIntrinsicPath;
 
   if (isClang()) {
-    wrapperArgs.push_back("-target");
-    wrapperArgs.push_back(getTriple());
+    addWrapperArgs({"-target", getTriple()});
 
     const char *linkerVersion = getLinkerVersion();
 
     // -mlinker-version= is only relevant for ld64.
     if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])
-      wrapperArgs.push_back(std::string("-mlinker-version=") + linkerVersion);
+      addWrapperArg(std::string("-mlinker-version=") + linkerVersion);
 
     if (findClangIntrinsicHeadersAndVersion(clangIntrinsicPath)) {
       // The resource-directory lookup warns when the version is unknown.
@@ -1197,24 +1248,30 @@ bool Target::setup() {
       }
     }
 
-    wrapperArgs.push_back("-isysroot");
-    wrapperArgs.push_back(sdk.path);
+    addWrapperArgs({"-isysroot", sdk.path});
 
     if (isCXX()) {
-      wrapperArgs.push_back(std::string("-stdlib=") + getStdlibString(stdlib));
+      const std::string stdlibOption =
+          std::string("-stdlib=") + getStdlibString(stdlib);
+
+      // The libraries of clang++-gstdc++ are linked by name, so Clang does not
+      // use -stdlib= for the link.
+      if (useGCCLibstdcxx)
+        addMaybeUnusedWrapperArg(stdlibOption);
+      else
+        addWrapperArg(stdlibOption);
 
       if (stdlib == Stdlib::LIBCXX || useGCCLibstdcxx) {
-        // The C++ headers are added with -isystem below.
-        // -Qunused-arguments: -nostdinc++ is unused when linking.
-        wrapperArgs.push_back("-nostdinc++");
-        wrapperArgs.push_back("-Qunused-arguments");
+        // The C++ headers are added with -isystem below. -nostdinc++ is
+        // unused when linking.
+        addMaybeUnusedWrapperArg("-nostdinc++");
       }
 
       if (useGCCLibstdcxx) {
         // Match the TLS ABI of the libstdc++ built by build_gcc.sh.
         // User arguments follow wrapperArgs, so -fno-emulated-tls can
         // override this.
-        wrapperArgs.push_back("-femulated-tls");
+        addWrapperArg("-femulated-tls");
 
         // Use libs from './build_gcc.sh' installation
         if (!isGCH())
@@ -1224,11 +1281,10 @@ bool Target::setup() {
   } else if (isGCC()) {
     // The SDK determined above, as for clang; without it, GCC would use its
     // built-in sysroot, the installed SDK.
-    wrapperArgs.push_back("-isysroot");
-    wrapperArgs.push_back(sdk.path);
+    addWrapperArgs({"-isysroot", sdk.path});
 
     if (isCXX() && stdlib == Stdlib::LIBCXX) {
-      wrapperArgs.push_back("-nostdinc++");
+      addWrapperArg("-nostdinc++");
 
       // GCC is always the one installed by ./build_gcc.sh.
       if (!findGCCInstallation(primaryArch)) {
@@ -1247,42 +1303,41 @@ bool Target::setup() {
         dbg << "GCC " << gccVersionDir << ": "
             << (noStdlibXX ? "-nostdlib++" : "-nodefaultlibs") << dbg.endl();
 
-      wrapperArgs.push_back(noStdlibXX ? "-nostdlib++" : "-nodefaultlibs");
+      addWrapperArg(noStdlibXX ? "-nostdlib++" : "-nodefaultlibs");
 
       if (!isGCH()) {
         if (!noStdlibXX)
-          wrapperArgs.push_back("-lc");
+          addWrapperArg("-lc");
 
-        wrapperArgs.push_back("-lc++");
+        addWrapperArg("-lc++");
 
         // Put back what -nodefaultlibs dropped, as GCC links it. Since GCC
         // 12, the helper of emulated TLS is in libemutls_w; before, it was in
         // libgcc_eh, which also has an unwinder and is left out with libc++.
         if (!noStdlibXX) {
           if (fileExists(gccLibDir(primaryArch) + "/libemutls_w.a"))
-            wrapperArgs.push_back("-lemutls_w");
+            addWrapperArg("-lemutls_w");
 
-          wrapperArgs.push_back("-lgcc");
+          addWrapperArg("-lgcc");
         }
 
         if (sdk.version <= OSVersion(10, 13)) {
           // SDK 10.14 does not have -lgcc_s anymore
-          wrapperArgs.push_back("-lgcc_s.10.5");
+          addWrapperArg("-lgcc_s.10.5");
         }
       }
     } else if (stdlib != Stdlib::LIBCXX && !isGCH() &&
                useStaticGCCRuntime()) {
-      wrapperArgs.push_back("-static-libgcc");
-      wrapperArgs.push_back("-static-libstdc++");
+      addWrapperArg("-static-libgcc");
+      addWrapperArg("-static-libstdc++");
     }
 
     if (!buildFlavor.isLLVM() && !isGCH())
-      wrapperArgs.push_back("-Wl,-no_compact_unwind");
+      addWrapperArg("-Wl,-no_compact_unwind");
   }
 
   auto addCXXHeaderPath = [&](const std::string &path) {
-    wrapperArgs.push_back("-isystem");
-    wrapperArgs.push_back(path);
+    addWrapperArgs({"-isystem", path});
   };
 
   if (!cxxHeaderPath.empty()) {
@@ -1301,21 +1356,21 @@ bool Target::setup() {
     // so the user's -I / -L / -F is prefered.
 
     if (getMacPortsIncludeDir(macPortsIncludeDir)) {
-      userArgs.push_back("-isystem");
-      userArgs.push_back(macPortsIncludeDir);
+      // The options are unused in some modes, for example -L when only
+      // compiling.
+      StringVector macPortsArgs = {"-isystem", macPortsIncludeDir};
 
       if (getMacPortsLibDir(macPortsLibraryDir)) {
-        if (isClang())
-          userArgs.push_back("-Qunused-arguments");
-
-        userArgs.push_back("-L");
-        userArgs.push_back(macPortsLibraryDir);
+        macPortsArgs.push_back("-L");
+        macPortsArgs.push_back(macPortsLibraryDir);
       }
 
       if (getMacPortsFrameworksDir(macPortsFrameworksDir)) {
-        userArgs.push_back("-iframework");
-        userArgs.push_back(macPortsFrameworksDir);
+        macPortsArgs.push_back("-iframework");
+        macPortsArgs.push_back(macPortsFrameworksDir);
       }
+
+      addMaybeUnusedArgs(userArgs, macPortsArgs);
     }
   }
 
@@ -1327,8 +1382,7 @@ bool Target::setup() {
         dbg << "clang's intrinsic headers not added (-resource-dir, "
             << "-nostdinc or -nobuiltininc given)" << dbg.endl();
     } else {
-      wrapperArgs.push_back("-isystem");
-      wrapperArgs.push_back(clangIntrinsicPath);
+      addWrapperArgs({"-isystem", clangIntrinsicPath});
     }
   }
 
@@ -1344,7 +1398,7 @@ bool Target::setup() {
       versionMin = "10.16";
     }
 
-    wrapperArgs.push_back("-mmacosx-version-min=" + versionMin);
+    addWrapperArg("-mmacosx-version-min=" + versionMin);
   }
 
   for (auto arch : archs) {
@@ -1377,14 +1431,13 @@ bool Target::setup() {
 
       // arm64 needs neither -m32 nor -m64.
       if (arch != Arch::ARM64)
-        wrapperArgs.push_back(arch == Arch::I386 ? "-m32" : "-m64");
+        addWrapperArg(arch == Arch::I386 ? "-m32" : "-m64");
     } else if (isClang()) {
       // -foc-use-gcc-libstdc++ does not support multiple architectures.
       if (useGCCLibs && archs.size() > 1)
         continue;
 
-      wrapperArgs.push_back("-arch");
-      wrapperArgs.push_back(getArchName(arch));
+      addWrapperArgs({"-arch", getArchName(arch)});
     }
   }
 
@@ -1392,17 +1445,18 @@ bool Target::setup() {
   // Workaround for Termux
   std::string ldSysRoot = "-Wl,-syslibroot,";
   ldSysRoot += sdk.path;
-  wrapperArgs.push_back(ldSysRoot);
+  addWrapperArg(ldSysRoot);
 #endif
 
   if (isClang()) {
-    // Link with ld64.lld. Not if nothing is linked: clang would warn about
-    // the unused -fuse-ld=lld, which is an error with -Werror.
+    // Link with ld64.lld. Not if nothing is linked. The option is unused when
+    // a header is compiled, which the wrapper does not always see (a lone .h
+    // file without -x).
     if (buildFlavor.isLLVM() && linking)
-      wrapperArgs.push_back("-fuse-ld=lld");
+      addMaybeUnusedWrapperArg("-fuse-ld=lld");
 
     if (getenv("OSXCROSS_PRETEND_TO_BE_APPLE_CLANG")) {
-      wrapperArgs.push_back("-D__apple_build_version__=1");
+      addWrapperArg("-D__apple_build_version__=1");
     }
 
     if (sdk.version >= OSVersion(14, 0) && clangVersion < ClangVersion(17, 0)) {
@@ -1414,8 +1468,8 @@ bool Target::setup() {
                             ? v.major * 100 + v.minor * 10 + v.patch
                             : v.num();
 
-      wrapperArgs.push_back("-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=" +
-                            std::to_string(value));
+      addWrapperArg("-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=" +
+                    std::to_string(value));
     }
     if (clangVersion >= ClangVersion(3, 8)) {
       //
@@ -1428,7 +1482,7 @@ bool Target::setup() {
       //
       // User arguments follow wrapperArgs, so -Wliblto can override this
       // default.
-      wrapperArgs.push_back("-Wno-liblto");
+      addWrapperArg("-Wno-liblto");
     }
   } else if (isGCC()) {
     if (userArgs.empty() || (userArgs.size() == 1 && userArgs[0] == "-v")) {

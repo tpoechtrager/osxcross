@@ -316,6 +316,20 @@ struct Target {
   std::string gccLibDir(Arch arch) const;
   std::string gccLibstdcxxDir(Arch arch) const;
   void addGCCRuntimeLibs(Arch arch);
+
+  // Add arguments for the compiler, before the user's arguments.
+  void addWrapperArg(const std::string &arg);
+  void addWrapperArgs(const StringVector &args);
+
+  // Add options that the compiler may not use (for example -nostdinc++ when
+  // only linking) without a warning about them, see target.cpp. The options
+  // of a call stay together, so an option and its separate value go in one
+  // call.
+  void addMaybeUnusedArgs(StringVector &dest, const std::string *first,
+                          const std::string *last);
+  void addMaybeUnusedArgs(StringVector &dest, const StringVector &args);
+  void addMaybeUnusedWrapperArgs(const StringVector &args);
+  void addMaybeUnusedWrapperArg(const std::string &arg);
   void setTriple(bool useAarch64InsteadOfArm64 = false);
   bool setup();
 
@@ -388,6 +402,9 @@ struct Target {
                                    // was replaced with its arguments, so
                                    // the compiler gets its arguments in one
                                    // as well
+  bool qUnusedAdded;               // -Qunused-arguments was added (only for
+                                   // Clang before 14, see
+                                   // addMaybeUnusedArgs())
 };
 
 } // namespace target

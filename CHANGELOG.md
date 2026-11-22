@@ -17,6 +17,10 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - With Clang 14 or later, Clang again reports unused options of the user with `clang++-libc++`,  
+    `clang++-gstdc++` and `OSXCROSS_MP_INC=1`, so `-Werror` with an unused option, such as  
+    `-Wl,-dead_strip` with `-c`, fails as it does without the wrapper. With the `llvm` flavor,  
+    compiling a header with `-Werror` no longer fails because of `-fuse-ld=lld`.
   - With Clang before 17 and SDK 14 or later, `__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__` now has  
     Clang's value for deployment targets below 10.10, such as `1090` for 10.9, not `100900`.
   - `osxcross-env`: No longer aborts when `PATH` is not set; it warns and prints a `PATH` with only  
