@@ -274,7 +274,7 @@ struct Target {
 
   bool getMacPortsDir(std::string &path) const;
   bool getMacPortsSysRootDir(std::string &path) const;
-  bool getMacPortsPkgConfigDir(std::string &path) const;
+  bool getMacPortsPkgConfigPath(std::string &path) const;
   bool getMacPortsIncludeDir(std::string &path) const;
   bool getMacPortsLibDir(std::string &path) const;
   bool getMacPortsFrameworksDir(std::string &path) const;

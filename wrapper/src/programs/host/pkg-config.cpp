@@ -86,10 +86,11 @@ int pkg_config(int argc, char **argv, Target &target) {
 
         std::string macPortsPkgConfigPath;
 
-        if (target.getMacPortsPkgConfigDir(macPortsPkgConfigPath))
-          prependEnvVariable(useNativeVariables ? "PKG_CONFIG_PATH"
-                                                : "OSXCROSS_PKG_CONFIG_PATH",
-                             macPortsPkgConfigPath);
+        // Behind the user's directories, so that their .pc files win.
+        if (target.getMacPortsPkgConfigPath(macPortsPkgConfigPath))
+          appendEnvVariable(useNativeVariables ? "PKG_CONFIG_PATH"
+                                               : "OSXCROSS_PKG_CONFIG_PATH",
+                            macPortsPkgConfigPath);
       }
     }
   } else {

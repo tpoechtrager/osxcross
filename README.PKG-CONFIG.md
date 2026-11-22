@@ -1,5 +1,9 @@
 OSXCross' pkg-config ignores `PKG_CONFIG_*` environment variables by default and maps to `OSXCROSS_PKG_*` to `PKG_*` internally to prevent including wrong header files (`/usr/include`, etc.).
 
+When MacPorts packages are installed, pkg-config also searches their `lib/pkgconfig` and
+`share/pkgconfig` directories. They come after the directories in `OSXCROSS_PKG_CONFIG_PATH` (or
+`PKG_CONFIG_PATH`), so a `.pc` file of your own wins over a MacPorts one with the same name.
+
 You can restore the default behavior by setting `OSXCROSS_PKG_CONFIG_USE_NATIVE_VARIABLES` (env) to 1.
 
 Usage examples:

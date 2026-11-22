@@ -4,6 +4,13 @@ All notable changes to OSXCross, newest first.
 
 ## v3.2.1
 
+### Changed
+
+- wrapper:
+  - `pkg-config`: A `.pc` file in your own path (`OSXCROSS_PKG_CONFIG_PATH`, or `PKG_CONFIG_PATH`  
+    with `OSXCROSS_PKG_CONFIG_USE_NATIVE_VARIABLES`) now wins over one with the same name from the  
+    installed MacPorts packages. (#132)
+
 ### Fixed
 
 - wrapper:
@@ -14,6 +21,8 @@ All notable changes to OSXCross, newest first.
   - `pkg-config`: No longer warns about `PKG_CONFIG`, which build tools set to the program they run.  
     Tools that read standard error together with the output took the warning for a compiler option  
     and failed. The other `PKG_CONFIG_*` variables are still ignored with a warning.
+  - `pkg-config`: Also searches `share/pkgconfig` of the installed MacPorts packages, so packages  
+    such as `xorg-xorgproto` are found. (#249)
 
 
 ## v3.2.0

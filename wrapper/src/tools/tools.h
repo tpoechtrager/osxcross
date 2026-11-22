@@ -154,6 +154,9 @@ std::string getParentProcessName();
 // Puts val in front of the ':'-separated list in the environment variable
 // var ("val:<old value>"), or sets var to val if it is unset.
 void prependEnvVariable(const char *var, const std::string &val);
+// Puts val behind the ':'-separated list in the environment variable var
+// ("<old value>:val"), or sets var to val if it is unset or empty.
+void appendEnvVariable(const char *var, const std::string &val);
 // Backslash before the characters a shell or a ':'-separated list would
 // interpret: " ' \ $ ( ) space ; :
 std::string escapePath(const std::string &path);

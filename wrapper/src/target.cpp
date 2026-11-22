@@ -453,12 +453,28 @@ bool Target::getMacPortsSysRootDir(std::string &path) const {
   return dirExists(path);
 }
 
-bool Target::getMacPortsPkgConfigDir(std::string &path) const {
-  if (!getMacPortsDir(path))
+// Returns the ':'-separated list of the MacPorts directories that contain
+// .pc files. Packages install them to lib/pkgconfig or share/pkgconfig.
+bool Target::getMacPortsPkgConfigPath(std::string &path) const {
+  std::string dir;
+
+  if (!getMacPortsDir(dir))
     return false;
 
-  path += "/pkgs/opt/local/lib/pkgconfig";
-  return dirExists(path);
+  path.clear();
+
+  for (const char *sub : {"/pkgs/opt/local/lib/pkgconfig",
+                          "/pkgs/opt/local/share/pkgconfig"}) {
+    if (!dirExists(dir + sub))
+      continue;
+
+    if (!path.empty())
+      path += ':';
+
+    path += dir + sub;
+  }
+
+  return !path.empty();
 }
 
 bool Target::getMacPortsIncludeDir(std::string &path) const {

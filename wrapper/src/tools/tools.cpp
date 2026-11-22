@@ -242,6 +242,20 @@ void prependEnvVariable(const char *var, const std::string &val) {
   setenv(var, newVal.c_str(), 1);
 }
 
+void appendEnvVariable(const char *var, const std::string &val) {
+  std::string newVal;
+
+  if (const char *oldVal = getenv(var)) {
+    newVal = oldVal;
+
+    if (!newVal.empty())
+      newVal += ':';
+  }
+
+  newVal += val;
+  setenv(var, newVal.c_str(), 1);
+}
+
 std::string escapePath(const std::string &path) {
   std::string escaped;
 
