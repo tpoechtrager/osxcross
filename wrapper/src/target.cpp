@@ -1345,9 +1345,15 @@ bool Target::setup() {
 
     if (sdk.version >= OSVersion(14, 0) && clangVersion < ClangVersion(17, 0)) {
       // MacOS 14 SDK uses __ENVIRONMENT_OS_VERSION_MIN_REQUIRED__ in
-      // AvailabilityInternal.h
+      // AvailabilityInternal.h. Clang writes the value in four digits
+      // before 10.10 (1090 for 10.9) and in six from 10.10 on (120000).
+      const OSVersion &v = deploymentTarget;
+      const int value = v < OSVersion(10, 10)
+                            ? v.major * 100 + v.minor * 10 + v.patch
+                            : v.num();
+
       wrapperArgs.push_back("-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=" +
-                            deploymentTarget.numStr());
+                            std::to_string(value));
     }
     if (clangVersion >= ClangVersion(3, 8)) {
       //
