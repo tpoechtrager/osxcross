@@ -4,9 +4,20 @@ All notable changes to OSXCross, newest first.
 
 ## v3.2.1
 
+### Added
+
+- wrapper:
+  - `-stdlib=gcc-libstdc++` selects the libstdc++ of `./build_gcc.sh`, like `clang++-gstdc++` and  
+    `-foc-use-gcc-libstdc++`. It is an extension of OSXCross and prints a warning.
+
 ### Changed
 
 - wrapper:
+  - `-stdlib=` and `-foc-use-gcc-libstdc++` now win over the C++ library in the program name, as in  
+    `o64-clang++-libc++ -stdlib=libstdc++`; the last one given counts. Previously, the wrapper  
+    ignored them with a warning.
+  - With the libstdc++ of `./build_gcc.sh`, Clang now builds for the first of several `-arch`  
+    options and prints a warning, instead of stopping with an error.
   - `pkg-config`: A `.pc` file in your own path (`OSXCROSS_PKG_CONFIG_PATH`, or `PKG_CONFIG_PATH`  
     with `OSXCROSS_PKG_CONFIG_USE_NATIVE_VARIABLES`) now wins over one with the same name from the  
     installed MacPorts packages. (#132)

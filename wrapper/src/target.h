@@ -382,7 +382,6 @@ struct Target {
   // C++ standard library
   //
   Stdlib stdlib;         // -stdlib= or the tool name; setup() resolves unset
-  bool useGCCLibs;       // -foc-use-gcc-libstdc++, clang++-gstdc++
   // Name of the version directory of the GCC installed by ./build_gcc.sh, such
   // as "16.2.1", or "16" if GCC was configured with
   // --with-gcc-major-version-only.

@@ -166,7 +166,7 @@ Target::Target()
       targetOS(getDefaultTarget()), primaryArch(getDefaultArch()),
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), skipIntrinsicHeaders(),
-      stdlib(Stdlib::UNSET), useGCCLibs(), language(), linking(true),
+      stdlib(Stdlib::UNSET), language(), linking(true),
       useResponseFile(), qUnusedAdded() {
   execDir = getExecutableDir();
 
@@ -546,7 +546,8 @@ bool Target::libCXXIsDefaultCXXLib() const {
   if (!deploymentTarget.num())
     deploymentTarget = sdk.version;
 
-  return stdlib != Stdlib::LIBSTDCXX && hasLibCXX() && !isGCC() &&
+  return stdlib != Stdlib::LIBSTDCXX && stdlib != Stdlib::GCC_LIBSTDCXX &&
+         hasLibCXX() && !isGCC() &&
          (deploymentTarget >= OSVersion(10, 9) ||
           sdk.version >= OSVersion(10, 14));
 }
@@ -945,7 +946,7 @@ std::string Target::gccLibstdcxxDir(Arch arch) const {
 //
 // The i386 libraries are a multilib of the x86_64 GCC installation.
 void Target::addGCCRuntimeLibs(Arch arch) {
-  assert(stdlib == Stdlib::LIBSTDCXX && useGCCLibs);
+  assert(stdlib == Stdlib::GCC_LIBSTDCXX);
   assert(!gccTriple.empty());
 
   const std::string libgccDir = gccLibDir(arch);
@@ -1121,6 +1122,10 @@ bool Target::setup() {
   // C++ standard library
   //
 
+  // GCC brings its own libstdc++, the one that ./build_gcc.sh installed.
+  if (isGCC() && stdlib == Stdlib::GCC_LIBSTDCXX)
+    stdlib = Stdlib::LIBSTDCXX;
+
   if (stdlib == Stdlib::UNSET) {
     stdlib = libCXXIsDefaultCXXLib() ? Stdlib::LIBCXX : Stdlib::LIBSTDCXX;
   } else if (stdlib == Stdlib::LIBCXX) {
@@ -1137,15 +1142,11 @@ bool Target::setup() {
   }
 
   if (sdk.version >= OSVersion(10, 14) && stdlib == Stdlib::LIBSTDCXX &&
-      !isGCC() && !useGCCLibs) {
+      !isGCC()) {
     err << "macOS SDK '>= 10.14' does not support libstdc++ anymore"
         << err.endl();
     return false;
   }
-
-  // The libstdc++ and libgcc installed by ./build_gcc.sh
-  // (clang++-gstdc++, -foc-use-gcc-libstdc++).
-  const bool useGCCLibstdcxx = stdlib == Stdlib::LIBSTDCXX && useGCCLibs;
 
   //
   // C++ standard library headers
@@ -1168,22 +1169,21 @@ bool Target::setup() {
     }
     break;
   }
-  case Stdlib::LIBSTDCXX: {
+  case Stdlib::LIBSTDCXX:
+  case Stdlib::GCC_LIBSTDCXX: {
     // GCC brings its own libstdc++ headers.
     if (isGCC())
       break;
 
-    if (useGCCLibs) {
-      if (archs.size() > 1) { // TODO: should probably check earlier for this
-        err << "clang++-gstdc++ does not support multiple architectures in "
-              "one invocation"
-            << err.endl();
-        return false;
-      }
+    if (stdlib == Stdlib::GCC_LIBSTDCXX) {
+      // It is built for one architecture; only the first one is used.
+      if (archs.size() > 1)
+        warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
+                "only; using '" << getArchName(archs[0]) << "'" << warn.endl();
 
       if (!findGCCInstallation(archs[0])) {
-        err << "'-foc-use-gcc-libstdc++' requires gcc to be installed "
-               "(./build_gcc.sh)" << err.endl();
+        err << "the libstdc++ of ./build_gcc.sh is not installed for '"
+            << getArchName(archs[0]) << "'" << err.endl();
         return false;
       }
 
@@ -1251,23 +1251,26 @@ bool Target::setup() {
     addWrapperArgs({"-isysroot", sdk.path});
 
     if (isCXX()) {
+      // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.
+      const Stdlib clangStdlib =
+          stdlib == Stdlib::GCC_LIBSTDCXX ? Stdlib::LIBSTDCXX : stdlib;
       const std::string stdlibOption =
-          std::string("-stdlib=") + getStdlibString(stdlib);
+          std::string("-stdlib=") + getStdlibString(clangStdlib);
 
-      // The libraries of clang++-gstdc++ are linked by name, so Clang does not
-      // use -stdlib= for the link.
-      if (useGCCLibstdcxx)
+      // The libraries of the libstdc++ of ./build_gcc.sh are linked by name,
+      // so Clang does not use -stdlib= for the link.
+      if (stdlib == Stdlib::GCC_LIBSTDCXX)
         addMaybeUnusedWrapperArg(stdlibOption);
       else
         addWrapperArg(stdlibOption);
 
-      if (stdlib == Stdlib::LIBCXX || useGCCLibstdcxx) {
+      if (stdlib == Stdlib::LIBCXX || stdlib == Stdlib::GCC_LIBSTDCXX) {
         // The C++ headers are added with -isystem below. -nostdinc++ is
         // unused when linking.
         addMaybeUnusedWrapperArg("-nostdinc++");
       }
 
-      if (useGCCLibstdcxx) {
+      if (stdlib == Stdlib::GCC_LIBSTDCXX) {
         // Match the TLS ABI of the libstdc++ built by build_gcc.sh.
         // User arguments follow wrapperArgs, so -fno-emulated-tls can
         // override this.
@@ -1433,8 +1436,8 @@ bool Target::setup() {
       if (arch != Arch::ARM64)
         addWrapperArg(arch == Arch::I386 ? "-m32" : "-m64");
     } else if (isClang()) {
-      // -foc-use-gcc-libstdc++ does not support multiple architectures.
-      if (useGCCLibs && archs.size() > 1)
+      // The libstdc++ of ./build_gcc.sh is for the first architecture only.
+      if (stdlib == Stdlib::GCC_LIBSTDCXX && arch != archs[0])
         continue;
 
       addWrapperArgs({"-arch", getArchName(arch)});
@@ -1515,8 +1518,10 @@ bool Target::setup() {
     info << "use the 'osxcross-1.1' branch for older targets" << info.endl();
   }
 
-  // GCC or clang++-gstdc++: GCC's libstdc++ is used.
-  const bool isGCCLibstdcxx = isGCC() || (isClang() && useGCCLibstdcxx);
+  // GCC or Clang with the libstdc++ of ./build_gcc.sh: GCC's libstdc++ is
+  // used.
+  const bool isGCCLibstdcxx =
+      isGCC() || (isClang() && stdlib == Stdlib::GCC_LIBSTDCXX);
 
   if (buildFlavor.isLLVM() && isGCC()) {
     // The LLVM as wrapper needs GCC's selected deployment target and SDK.

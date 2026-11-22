@@ -397,13 +397,17 @@ inline Arch parseArch(const char *arch) {
 enum Stdlib {
   UNSET,
   LIBCXX,
-  LIBSTDCXX
+  LIBSTDCXX,
+  GCC_LIBSTDCXX // the libstdc++ of ./build_gcc.sh (-foc-use-gcc-libstdc++)
 };
 
+// The values of -stdlib=. "gcc-libstdc++" is an extension of the wrapper, the
+// same as -foc-use-gcc-libstdc++.
 constexpr const char *StdlibNames[] = {
   "default",
   "libc++",
-  "libstdc++"
+  "libstdc++",
+  "gcc-libstdc++"
 };
 
 constexpr const char *getStdlibString(Stdlib stdlib) {

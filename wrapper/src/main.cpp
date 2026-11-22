@@ -149,6 +149,9 @@ bool stdlib(const ParsedOption &opt) {
     return false;
   }
 
+  if (opt.target.isClang() && opt.target.stdlib == Stdlib::GCC_LIBSTDCXX)
+    warnExtension("'-stdlib=gcc-libstdc++'");
+
   return true;
 }
 
@@ -158,8 +161,7 @@ bool language(const ParsedOption &opt) {
 }
 
 bool useGCCLibstdcxx(const ParsedOption &opt) {
-  opt.target.stdlib = Stdlib::LIBSTDCXX;
-  opt.target.useGCCLibs = true;
+  opt.target.stdlib = Stdlib::GCC_LIBSTDCXX;
   return true;
 }
 
@@ -466,23 +468,22 @@ void detectCXXLib(Target &target) {
   if (target.compilerName.size() <= 7)
     return;
 
-  Stdlib prevStdlib = target.stdlib;
+  Stdlib stdlib = Stdlib::UNSET;
 
   if (endsWith(target.compilerName, "-stdc++")) {
-    target.stdlib = Stdlib::LIBSTDCXX;
+    stdlib = Stdlib::LIBSTDCXX;
     target.compilerName.resize(target.compilerName.size() - 7);
   } else if (endsWith(target.compilerName, "-gstdc++")) {
-    target.stdlib = Stdlib::LIBSTDCXX;
-    target.useGCCLibs = true;
+    stdlib = Stdlib::GCC_LIBSTDCXX;
     target.compilerName.resize(target.compilerName.size() - 8);
   } else if (endsWith(target.compilerName, "-libc++")) {
-    target.stdlib = Stdlib::LIBCXX;
+    stdlib = Stdlib::LIBCXX;
     target.compilerName.resize(target.compilerName.size() - 7);
   }
 
-  if (prevStdlib != Stdlib::UNSET && prevStdlib != target.stdlib)
-    warn << "ignoring '-stdlib=" << getStdlibString(prevStdlib) << "'"
-         << warn.endl();
+  // -stdlib= and -foc-use-gcc-libstdc++ win over the name of the program.
+  if (target.stdlib == Stdlib::UNSET)
+    target.stdlib = stdlib;
 }
 
 //
