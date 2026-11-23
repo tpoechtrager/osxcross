@@ -185,8 +185,25 @@ bool sysroot(const ParsedOption &opt) {
   return true;
 }
 
-bool skipIntrinsicHeaders(const ParsedOption &opt) {
-  opt.target.skipIntrinsicHeaders = true;
+bool noStandardHeaders(const ParsedOption &opt) {
+  target::Target &target = opt.target;
+
+  if (!strcmp(opt.name, "-nostdinc++"))
+    target.noStdincCXX = true;
+  else if (!strcmp(opt.name, "-nostdlibinc"))
+    target.noStdlibinc = true;
+  else if (!strcmp(opt.name, "-nobuiltininc"))
+    target.noBuiltininc = true;
+  else if (!strcmp(opt.name, "-resource-dir"))
+    target.resourceDirGiven = true;
+  else if (!strcmp(opt.name, "-nostdinc") ||
+           !strcmp(opt.name, "--no-standard-includes"))
+    target.noStdinc = true;
+  else {
+    err << "'" << opt.name << "' is not handled" << err.endl();
+    return false;
+  }
+
   return true;
 }
 
@@ -204,8 +221,8 @@ bool xarch(const ParsedOption &opt) {
     "-foc-intrinsic-path=", "-foc-run-prog="
   };
   static const char *const Names[] = {
-    "-nostdinc", "--no-standard-includes", "-nobuiltininc",
-    "-foc-use-gcc-libstdc++"
+    "-nostdinc", "--no-standard-includes", "-nostdlibinc", "-nostdinc++",
+    "-nobuiltininc", "-foc-use-gcc-libstdc++"
   };
 
   const char *arg = *opt.args; // nullptr if -Xarch_<arch> is the last one
@@ -334,15 +351,16 @@ Parser options = {{
   {"-isysroot", isysroot, ValueMode::JOINED | ValueMode::SEPARATE},
   {"--sysroot", sysroot, ValueMode::SEPARATE | ValueMode::EQUALS},
 
-  // clang's builtin headers chosen or turned off by the user (see
-  // Target::skipIntrinsicHeaders)
-  {"-resource-dir", skipIntrinsicHeaders,
+  // Headers that the compiler adds itself, turned off or chosen by the user
+  // (see Target::noStdinc)
+  {"-nostdinc", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
+  {"--no-standard-includes", noStandardHeaders, ValueMode::NONE,
+   ParseMode::FORWARD},
+  {"-nostdlibinc", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
+  {"-nostdinc++", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
+  {"-nobuiltininc", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
+  {"-resource-dir", noStandardHeaders,
    ValueMode::SEPARATE | ValueMode::EQUALS, ParseMode::FORWARD},
-  {"-nostdinc", skipIntrinsicHeaders, ValueMode::NONE, ParseMode::FORWARD},
-  {"--no-standard-includes", skipIntrinsicHeaders, ValueMode::NONE,
-   ParseMode::FORWARD},
-  {"-nobuiltininc", skipIntrinsicHeaders, ValueMode::NONE,
-   ParseMode::FORWARD},
 
   // Options after which nothing is linked (see Target::linking)
   {"-c", noLinking, ValueMode::NONE, ParseMode::FORWARD},

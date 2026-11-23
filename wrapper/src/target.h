@@ -373,10 +373,13 @@ struct Target {
   std::string compilerPath;  // /usr/bin/clang | [...]/target/bin/*-gcc
   std::string compilerArgv0; // clang | *-apple-darwin-gcc
   ClangVersion clangVersion; // see findClangIntrinsicHeadersAndVersion()
-  // -resource-dir, -nostdinc (--no-standard-includes) or -nobuiltininc
-  // given. They are passed on to clang and decide which builtin headers it
-  // uses, so setup() does not add the intrinsic headers itself.
-  bool skipIntrinsicHeaders;
+  // Options of the user that turn off headers the compiler adds itself. They
+  // are passed on, and setup() then leaves out the same headers.
+  bool noStdinc;         // -nostdinc, --no-standard-includes
+  bool noStdlibinc;      // -nostdlibinc
+  bool noStdincCXX;      // -nostdinc++
+  bool noBuiltininc;     // -nobuiltininc
+  bool resourceDirGiven; // -resource-dir
 
   //
   // C++ standard library

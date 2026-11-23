@@ -59,6 +59,10 @@ All notable changes to OSXCross, newest first.
     printing `0.0`.
   - Plists that are not valid UTF-8 are now rejected, and binary plists allow 64 nested containers,  
     as XML plists do.
+  - `-nostdinc++`, `-nostdlibinc` and `-nostdinc` now also keep out the C++ headers that the wrapper  
+    adds, with Clang and `g++-libc++`. This lets you use your own C++ library, such as a libc++  
+    built from source. Previously, the mix failed, for example with  
+    `use of undeclared identifier 'strcmp'`.
 
 
 ## v3.2.0

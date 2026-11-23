@@ -165,7 +165,8 @@ Target::Target()
     : vendor(getDefaultVendor()), supportedArchs(getSupportedArchs()),
       targetOS(getDefaultTarget()), primaryArch(getDefaultArch()),
       compiler(getDefaultCompilerIdentifier()),
-      compilerName(getDefaultCompilerName()), skipIntrinsicHeaders(),
+      compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
+      noStdincCXX(), noBuiltininc(), resourceDirGiven(),
       stdlib(Stdlib::UNSET), language(), linking(true),
       useResponseFile(), qUnusedAdded() {
   execDir = getExecutableDir();
@@ -1154,15 +1155,18 @@ bool Target::setup() {
   // They are added as -isystem <cxxHeaderPath> and, for each entry of
   // cxxHeaderSubDirs, as -isystem <cxxHeaderPath>/<subdir>. cxxHeaderPath
   // stays empty if the compiler finds them itself (GCC with libstdc++).
+  // The compiler adds none with these options, so the wrapper does not either,
+  // and they need not exist then.
   //
 
+  const bool addCXXHeaders = !noStdinc && !noStdlibinc && !noStdincCXX;
   std::string cxxHeaderPath;
   StringVector cxxHeaderSubDirs;
 
   switch (stdlib) {
   case Stdlib::LIBCXX: {
     cxxHeaderPath = sdk.path + "/usr/include/c++/v1";
-    if (!dirExists(cxxHeaderPath)) {
+    if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
       err << "cannot find " << getStdlibString(stdlib) << " headers"
           << err.endl();
       return false;
@@ -1206,7 +1210,7 @@ bool Target::setup() {
 
     cxxHeaderSubDirs.push_back("backward");
 
-    if (!dirExists(cxxHeaderPath)) {
+    if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
       err << "cannot find " << getStdlibString(stdlib) << " headers"
           << err.endl();
       return false;
@@ -1343,7 +1347,7 @@ bool Target::setup() {
     addWrapperArgs({"-isystem", path});
   };
 
-  if (!cxxHeaderPath.empty()) {
+  if (addCXXHeaders && !cxxHeaderPath.empty()) {
     addCXXHeaderPath(cxxHeaderPath);
 
     for (auto &subDir : cxxHeaderSubDirs)
@@ -1377,10 +1381,10 @@ bool Target::setup() {
     }
   }
 
-  // Add clang's intrinsic headers, unless -resource-dir, -nostdinc or
-  // -nobuiltininc is given (see skipIntrinsicHeaders).
+  // Add clang's intrinsic headers, unless the user turns them off or chooses
+  // them with -resource-dir.
   if (isClang() && !clangIntrinsicPath.empty()) {
-    if (skipIntrinsicHeaders) {
+    if (noStdinc || noBuiltininc || resourceDirGiven) {
       if (getDebugLevel() > 0)
         dbg << "clang's intrinsic headers not added (-resource-dir, "
             << "-nostdinc or -nobuiltininc given)" << dbg.endl();
