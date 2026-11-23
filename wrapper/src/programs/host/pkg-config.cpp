@@ -104,8 +104,11 @@ int pkg_config(int argc, char **argv, Target &target) {
       if (!strncmp(p, "OSXCROSS_PKG_CONFIG", 19)) {
         p += 9; // skip OSXCROSS_
         envVars.push_back(var(p, envVar));
-      } else if (!strncmp(p, "PKG_CONFIG", 10)) {
-        // Unset native pkg-config vars.
+      } else if (!strncmp(p, "PKG_CONFIG", 10) &&
+                 strncmp(p, "PKG_CONFIG=", 11)) {
+        // Unset native pkg-config vars. PKG_CONFIG itself names the program
+        // that build tools run; pkg-config does not read
+        // it, so it stays and causes no warning.
         unset.push_back(var(p, envVar, true));
       }
     }

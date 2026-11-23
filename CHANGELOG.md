@@ -11,6 +11,9 @@ All notable changes to OSXCross, newest first.
     Clang's value for deployment targets below 10.10, such as `1090` for 10.9, not `100900`.
   - `osxcross-env`: No longer aborts when `PATH` is not set; it warns and prints a `PATH` with only  
     the `bin` directory of OSXCross.
+  - `pkg-config`: No longer warns about `PKG_CONFIG`, which build tools set to the program they run.  
+    Tools that read standard error together with the output took the warning for a compiler option  
+    and failed. The other `PKG_CONFIG_*` variables are still ignored with a warning.
 
 
 ## v3.2.0
