@@ -206,6 +206,17 @@ std::string getParentProcessName() {
     free(proc);
     return name;
   }
+#elif defined(__OpenBSD__)
+  // OpenBSD has no /proc.
+  int mib[6] = { CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(ppid),
+                 static_cast<int>(sizeof(struct kinfo_proc)), 1 };
+  struct kinfo_proc proc;
+  size_t size = sizeof(proc);
+
+  if (sysctl(mib, 6, &proc, &size, nullptr, 0) == 0 && size == sizeof(proc)) {
+    proc.p_comm[sizeof(proc.p_comm) - 1] = '\0';
+    return proc.p_comm;
+  }
 #else
   const std::string procDir = "/proc/" + std::to_string(ppid);
   std::string name;
