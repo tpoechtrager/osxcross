@@ -36,6 +36,9 @@ All notable changes to OSXCross, newest first.
 
 ### Fixed
 
+- `build_gcc.sh`: With an SDK without the headers of `CoreFoundation`, such as the core Open SDK, GCC failed to build  
+  for SDK 10.12 and later with the flavors `stable` and `latest`: libsanitizer includes `CoreFoundation/CFBase.h`.  
+  libsanitizer is now left out for such SDKs, as it already was with the flavor `llvm`.
 - `osxcross-macports`: With curl, installs from packages.macports.org failed with  
   "no suitable version found" ([#488](https://github.com/tpoechtrager/osxcross/pull/488), Jack Greiner).
 - `osxcross-macports`: Now requires `rev`. Previously, packages were installed without their  

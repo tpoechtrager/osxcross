@@ -378,7 +378,10 @@ for GCC_TARGET_ARCH in $GCC_TARGET_ARCHS; do
 
   EXTRACONFFLAGS=""
 
-  if [ "$BUILD_FLAVOR" = "llvm" ]; then
+  # libsanitizer includes CoreFoundation/CFBase.h, which an SDK with only the
+  # C and C++ library (such as the core Open SDK) does not have.
+  if [ "$BUILD_FLAVOR" = "llvm" ] ||
+     [ ! -f "$SDK/System/Library/Frameworks/CoreFoundation.framework/Headers/CFBase.h" ]; then
     EXTRACONFFLAGS+="--disable-libsanitizer "
   fi
 
