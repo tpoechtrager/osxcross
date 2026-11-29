@@ -103,6 +103,12 @@ case $SDK_VERSION in
     ;;
 esac
 
+# The Open SDK (osxcross-open-sdk) has only .tbd stubs, no dylibs, also for the
+# releases before 10.11: ld64 needs libtapi to read them.
+if [ $NEED_TAPI_SUPPORT -eq 0 ] && is_open_sdk "$SDK"; then
+  NEED_TAPI_SUPPORT=1
+fi
+
 # Default deployment target: the one the wrapper uses if none is given.
 # Must be <= SDK_VERSION.
 #

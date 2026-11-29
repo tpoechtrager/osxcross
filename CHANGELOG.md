@@ -7,27 +7,21 @@ All notable changes to OSXCross, newest first.
 ### Added
 
 - Support for the [OSXCross Open SDK](https://github.com/tpoechtrager/osxcross-open-sdk):  
-  a macOS SDK built from open source only, an alternative to Apple's proprietary SDKs.
+  a macOS SDK built from open source only, an alternative to Apple's proprietary SDKs.  
+  Its project page describes what it has and what it lacks, and has the downloads. Highlights:
 
-  - Nothing in the Open SDK comes from an SDK made by Apple. It is made from Apple's open source  
-    releases, LLVM's libc++ and a few other open source projects.
-  - The Open SDK works with C, C++, Objective-C without `Foundation`, Swift without `Foundation`, GCC and  
-    Fortran for x86_64 and arm64. It has the libraries of `/usr/lib`, the frameworks `CoreFoundation`,  
-    `DiskArbitration`, `SystemConfiguration`, `Security`, `OpenGL` and `IOKit` with device families such as  
-    `storage`, `hid`, `graphics` and `usb`, as well as XPC and File System Events.
-  - The Open SDK has link stubs without headers for `Foundation`, `AppKit`, `Metal`, `WebKit` and other  
-    frameworks, so Rust crates such as `winit`, `wgpu` and `wry` link with it.
-  - `build_gcc.sh` builds completely with the Open SDK, including C++ and Fortran for x86_64 and arm64.
-  - The Open SDK is not a full replacement for Apple's SDKs. It does not have the headers of `Foundation`,  
-    `AppKit` and the other frameworks that have no public source, so C, C++ or Objective-C code that  
-    imports them, such as most GUI applications, does not build with it. Swift with `Foundation`, the  
-    headers of `LaunchServices` and some `IOKit` device families are missing as well. The Open SDK is  
-    meant for C and C++ programs and libraries, for GCC, for Rust, and for CI jobs that need no  
-    proprietary Apple SDK.
+  - Nothing in the Open SDK comes from an SDK made by Apple.
+  - It builds C, C++, Objective-C and Swift without `Foundation`, GCC with C++ and Fortran,  
+    and Rust crates such as `winit`, `wgpu` and `wry`.
+  - It is made for many macOS releases, as a full SDK and as a smaller core SDK; the old releases  
+    also have i386 and libstdc++.
+  - It is not a full replacement for Apple's SDKs: it has no headers of `Foundation`, `AppKit` and  
+    the other frameworks without public source, so most GUI applications do not build with it.
   - `build.sh` finds the archives of the Open SDK, `MacOSX<VER>-open-sdk-<hash>.tar.xz` and  
-    `MacOSX<VER>-open-core-sdk-<hash>.tar.xz`. If `tarballs/` has two archives for the selected  
-    version (the full and the core SDK), the build stops and names them.
-  - The Open SDK can be downloaded on its [project page](https://github.com/tpoechtrager/osxcross-open-sdk).
+    `MacOSX<VER>-open-core-sdk-<hash>.tar.xz`. If `tarballs/` has both for the selected version,  
+    the build stops and names them.
+  - `build.sh` builds libtapi for the Open SDK of every macOS release. The Open SDK has only `.tbd`  
+    stubs, also for the old releases whose SDKs from Apple have dylibs.
 
 ### Changed
 

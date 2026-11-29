@@ -346,6 +346,16 @@ function set_and_verify_sdk_path()
   fi
 }
 
+# is_open_sdk ARCHIVE: succeeds if ARCHIVE is named like an Open SDK of
+# osxcross-open-sdk (MacOSX<VER>-open-sdk-<hash>, MacOSX<VER>-open-core-sdk-<hash>).
+function is_open_sdk()
+{
+  case "${1##*/}" in
+    MacOSX*-open-sdk-*|MacOSX*-open-core-sdk-*) return 0 ;;
+  esac
+  return 1
+}
+
 # Detects an existing OSXCross installation in TARGET_DIR or PATH.
 # Reads its target and build directories, warns about reusing them,
 # and asks for confirmation unless running in unattended mode.
