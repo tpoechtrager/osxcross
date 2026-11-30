@@ -28,127 +28,14 @@
 #include <vector>
 
 #include "tools/tools.h"
+#include "tools/build-config.h"
 #include "tools/toolchain.h"
 
 namespace target {
 
 using namespace tools;
+using namespace buildconfig;
 using namespace toolchain;
-
-//
-// Default values for the Target struct
-//
-
-constexpr const char *getDefaultVendor() { return "apple"; }
-constexpr const char *getDefaultTarget() { return OSXCROSS_TARGET; }
-
-constexpr const char *getDefaultCompilerName() {
-  return "clang";
-}
-
-constexpr Compiler getDefaultCompilerIdentifier() {
-  return Compiler::CLANG;
-}
-
-constexpr const char *getDefaultCXXCompilerName() {
-  return "clang++";
-}
-
-constexpr Compiler getDefaultCXXCompilerIdentifier() {
-  return Compiler::CLANGXX;
-}
-
-// The architectures that build.sh set for the compiler: SUPPORTED_ARCHS for
-// Clang, GCC_TARGET_ARCHS for GCC. Other compilers have none and abort.
-inline const char *getSupportedArchsString(Compiler compiler) {
-  if (isClang(compiler))
-    return OSXCROSS_SUPPORTED_ARCHS;
-  if (isGCC(compiler))
-    return OSXCROSS_GCC_TARGET_ARCHS;
-  abort();
-}
-
-// The same as a list; the default architecture is the first one.
-std::vector<Arch> getSupportedArchs(Compiler compiler);
-Arch getDefaultArch(Compiler compiler);
-
-// The oldest macOS version that runs the architecture: 11.0 for arm64 and
-// arm64e, 10.8 for x86_64h; 0.0 (no limit) for the others.
-constexpr OSVersion getMinDeploymentTargetForArch(Arch arch) {
-  return arch == Arch::ARM64 || arch == Arch::ARM64E ? OSVersion(11, 0)
-         : arch == Arch::X86_64H                     ? OSVersion(10, 8)
-                                                     : OSVersion();
-}
-
-constexpr const char *getLinkerVersion() { return OSXCROSS_LINKER_VERSION; }
-
-constexpr const char *getBuildDir() { return OSXCROSS_BUILD_DIR; }
-
-constexpr const char *getLibLTOPath() {
-#ifdef OSXCROSS_LIBLTO_PATH
-  return OSXCROSS_LIBLTO_PATH;
-#else
-  return nullptr;
-#endif
-}
-
-constexpr const char *getOSXCrossVersion() {
-#ifdef OSXCROSS_VERSION
-  return OSXCROSS_VERSION[0] ? OSXCROSS_VERSION : "unknown";
-#else
-  return "unknown";
-#endif
-}
-
-#ifndef OSXCROSS_DEFAULT_DEPLOYMENT_TARGET
-#error "OSXCROSS_DEFAULT_DEPLOYMENT_TARGET is not defined"
-#endif
-
-inline OSVersion getDefaultDeploymentTarget() {
-  return parseOSVersion(OSXCROSS_DEFAULT_DEPLOYMENT_TARGET);
-}
-
-// Build flavor
-
-constexpr const char *getBuildFlavor() {
-#ifdef OSXCROSS_BUILD_FLAVOR
-  return OSXCROSS_BUILD_FLAVOR[0] ? OSXCROSS_BUILD_FLAVOR : "unknown";
-#else
-  return "unknown";
-#endif
-}
-
-class BuildFlavor {
-public:
-  BuildFlavor(const char *value = getBuildFlavor()) : type(parse(value)) {}
-
-  bool isStable() const { return type == STABLE; }
-  bool isLatest() const { return type == LATEST; }
-  bool isLLVM() const { return type == LLVM; }
-  bool isValid() const { return type != UNKNOWN_FLAVOR; }
-
-private:
-  enum {
-    STABLE,
-    LATEST,
-    LLVM,
-    UNKNOWN_FLAVOR
-  };
-
-  static int parse(const char *value) {
-    if (!value || !*value)
-      return UNKNOWN_FLAVOR;
-    if (!strcmp(value, "stable"))
-      return STABLE;
-    if (!strcmp(value, "latest"))
-      return LATEST;
-    if (!strcmp(value, "llvm"))
-      return LLVM;
-    return UNKNOWN_FLAVOR;
-  }
-
-  int type;
-};
 
 //
 // Target

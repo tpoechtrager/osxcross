@@ -1,6 +1,6 @@
 /***********************************************************************
  *  OSXCross Compiler Wrapper                                          *
- *  Copyright (C) 2026 by Thomas Poechtrager                           *
+ *  Copyright (C) 2014-2026 by Thomas Poechtrager                      *
  *  t.poechtrager@gmail.com                                            *
  *                                                                     *
  *  This program is free software; you can redistribute it and/or      *
@@ -20,13 +20,69 @@
  ***********************************************************************/
 
 #include "tools/toolchain.h"
-#include "target.h"
+#include "tools/build-config.h"
 
+#include <algorithm>
 #include <cstring>
 #include <sstream>
 
 namespace tools {
 namespace toolchain {
+
+//
+// Versions
+//
+
+OSVersion parseOSVersion(const char *osVer, bool strict) {
+  OSVersion osNum;
+  int *const parts[] = {&osNum.major, &osNum.minor, &osNum.patch};
+  const char *p = osVer;
+  bool endsWithNumber = false;
+
+  // Like atoi(), the lenient form skips leading whitespace and a '+', as in
+  // MACOSX_DEPLOYMENT_TARGET=" 10.9".
+  if (!strict) {
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
+      ++p;
+
+    if (*p == '+')
+      ++p;
+  }
+
+  // Up to three numbers of up to six digits, separated by dots.
+  for (int i = 0; i < 3; ++i) {
+    int digits = 0;
+
+    for (; *p >= '0' && *p <= '9' && digits < 6; ++p, ++digits)
+      *parts[i] = *parts[i] * 10 + (*p - '0');
+
+    endsWithNumber = digits > 0;
+
+    if (!endsWithNumber || *p != '.' || i == 2)
+      break;
+
+    ++p;
+  }
+
+  // Strict: nothing may follow, not even a dot.
+  if (strict && (!endsWithNumber || *p))
+    return OSVersion();
+
+  return osNum;
+}
+
+bool OSVersion::matchesString(const char *versionStr) const {
+  switch (std::count(versionStr, versionStr + strlen(versionStr), '.')) {
+  case 0:
+    return majorStr() == versionStr;
+  case 1:
+    return shortStr() == versionStr;
+  case 2:
+    return str() == versionStr;
+  default:
+    return false;
+  }
+}
 
 //
 // macOS names and versions
@@ -112,8 +168,9 @@ Arch getGCCInstallArch(Arch arch) {
 //
 
 AppleTriple::AppleTriple()
-    : AppleTriple(target::getDefaultArch(Compiler::CLANG),
-                  target::getDefaultVendor(), target::getDefaultTarget()) {}
+    : AppleTriple(buildconfig::getDefaultArch(Compiler::CLANG),
+                  buildconfig::getDefaultVendor(),
+                  buildconfig::getDefaultTarget()) {}
 
 AppleTriple::AppleTriple(Arch arch, const std::string &vendor,
                          const std::string &os)

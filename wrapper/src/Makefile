@@ -70,6 +70,7 @@ SRCS= \
  tools/plist.cpp \
  tools/process.cpp \
  tools/response-file.cpp \
+ tools/build-config.cpp \
  tools/toolchain.cpp \
  target.cpp \
  programs/programs.cpp \

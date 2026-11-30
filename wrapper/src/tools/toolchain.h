@@ -1,6 +1,6 @@
 /***********************************************************************
  *  OSXCross Compiler Wrapper                                          *
- *  Copyright (C) 2026 by Thomas Poechtrager                           *
+ *  Copyright (C) 2014-2026 by Thomas Poechtrager                      *
  *  t.poechtrager@gmail.com                                            *
  *                                                                     *
  *  This program is free software; you can redistribute it and/or      *
@@ -22,13 +22,238 @@
 #ifndef OSXCROSS_WRAPPER_TOOLS_TOOLCHAIN_H
 #define OSXCROSS_WRAPPER_TOOLS_TOOLCHAIN_H
 
+#include <cstring>
 #include <string>
 
 #include "tools/tools.h"
 
-// Target triples: building them and splitting them into their parts.
+// Compilers, architectures, standard libraries, versions and target
+// triples.
 namespace tools {
 namespace toolchain {
+
+//
+// Versions
+//
+
+#undef major
+#undef minor
+#undef patch
+
+struct OSVersion {
+  constexpr OSVersion(int major, int minor, int patch = 0)
+      : major(major), minor(minor), patch(patch) {}
+  constexpr OSVersion() : major(), minor(), patch() {}
+
+  constexpr int num() const {
+    return major * 10000 + minor * 100 + patch;
+  }
+
+  constexpr bool operator>(const OSVersion &osNum) const {
+    return num() > osNum.num();
+  }
+
+  constexpr bool operator>=(const OSVersion &osNum) const {
+    return num() >= osNum.num();
+  }
+
+  constexpr bool operator<(const OSVersion &osNum) const {
+    return num() < osNum.num();
+  }
+
+  constexpr bool operator<=(const OSVersion &osNum) const {
+    return num() <= osNum.num();
+  }
+
+  constexpr bool operator==(const OSVersion &osNum) const {
+    return num() == osNum.num();
+  }
+
+  constexpr bool operator!=(const OSVersion &osNum) const {
+    return num() != osNum.num();
+  }
+
+  // True if versionStr is this version written with as many parts as
+  // versionStr has, e.g. "10", "10.9" or "10.9.0" for 10.9.0, but not
+  // "10.09".
+  bool matchesString(const char *versionStr) const;
+
+  std::string str() const { return shortStr() + "." + std::to_string(patch); }
+
+  std::string shortStr() const {
+    return std::to_string(major) + "." + std::to_string(minor);
+  }
+
+  std::string majorStr() const { return std::to_string(major); }
+
+  // For messages: Show the patch level only if it is not 0 (12.0, 27.3.1).
+  std::string displayStr() const { return patch ? str() : shortStr(); }
+
+  int major;
+  int minor;
+  int patch;
+};
+
+static_assert(OSVersion(10, 6) != OSVersion(10, 5), "");
+
+// The version at the start of osVer: 10.4 for "10.4u.sdk". With strict,
+// osVer must be one to three numbers separated by dots and nothing else;
+// otherwise the result is 0.0, for example for "10.9beta" or "10,14".
+OSVersion parseOSVersion(const char *osVer, bool strict = false);
+
+typedef OSVersion GCCVersion;
+inline GCCVersion parseGCCVersion(const char *ver) {
+  return parseOSVersion(ver);
+}
+
+typedef OSVersion ClangVersion;
+inline ClangVersion parseClangVersion(const char *ver) {
+  return parseOSVersion(ver);
+}
+
+typedef OSVersion LLVMVersion;
+inline LLVMVersion parseLLVMVersion(const char *ver) {
+  return parseOSVersion(ver);
+}
+
+//
+// Compilers
+//
+
+#undef Compiler
+#undef CLANG
+#undef CLANGXX
+#undef GCC
+#undef GXX
+
+enum Compiler : int {
+  CLANG,
+  CLANGXX,
+  GCC,
+  GXX,
+  UNKNOWN_COMPILER
+};
+
+inline Compiler getCompilerIdentifier(const char *compilerName) {
+  if (!strncmp(compilerName, "clang++", 7))
+    return Compiler::CLANGXX;
+  if (!strncmp(compilerName, "clang", 5))
+    return Compiler::CLANG;
+  if (!strncmp(compilerName, "g++", 3))
+    return Compiler::GXX;
+  if (!strncmp(compilerName, "gcc", 3))
+    return Compiler::GCC;
+  return Compiler::UNKNOWN_COMPILER;
+}
+
+inline bool isClang(const Compiler compiler) {
+  return compiler == Compiler::CLANG || compiler == Compiler::CLANGXX;
+}
+
+inline bool isGCC(const Compiler compiler) {
+  return compiler == Compiler::GCC || compiler == Compiler::GXX;
+}
+
+inline bool isKnownCompiler(const Compiler compiler) {
+  return compiler != Compiler::UNKNOWN_COMPILER;
+}
+
+constexpr const char *getDefaultCompilerName() {
+  return "clang";
+}
+
+constexpr Compiler getDefaultCompilerIdentifier() {
+  return Compiler::CLANG;
+}
+
+constexpr const char *getDefaultCXXCompilerName() {
+  return "clang++";
+}
+
+constexpr Compiler getDefaultCXXCompilerIdentifier() {
+  return Compiler::CLANGXX;
+}
+
+//
+// Architectures
+//
+
+enum Arch {
+  ARM64,
+  AARCH64,
+  ARM64E,
+  I386,
+  I486,
+  I586,
+  I686,
+  X86_64,
+  X86_64H, // Haswell
+  UNKNOWN_ARCH
+};
+
+constexpr const char *ArchNames[] = {
+  "arm64",
+  "aarch64",
+  "arm64e",
+  "i386",
+  "i486",
+  "i586",
+  "i686",
+  "x86_64",
+  "x86_64h",
+  "unknown"
+};
+
+constexpr const char *getArchName(Arch arch) {
+  return ArchNames[arch];
+}
+
+inline Arch parseArch(const char *arch) {
+  if (!strcmp(arch, "aarch64")) // treat aarch64 as arm64
+    return Arch::ARM64;
+
+  size_t i = 0;
+  for (auto archName : ArchNames) {
+    if (!strcmp(arch, archName)) {
+      return static_cast<Arch>(i);
+    }
+    ++i;
+  }
+
+  return Arch::UNKNOWN_ARCH;
+}
+
+// The oldest macOS version that runs the architecture: 11.0 for arm64 and
+// arm64e, 10.8 for x86_64h; 0.0 (no limit) for the others.
+constexpr OSVersion getMinDeploymentTargetForArch(Arch arch) {
+  return arch == Arch::ARM64 || arch == Arch::ARM64E ? OSVersion(11, 0)
+         : arch == Arch::X86_64H                     ? OSVersion(10, 8)
+                                                     : OSVersion();
+}
+
+//
+// Standard libraries
+//
+
+enum Stdlib {
+  UNSET,
+  LIBCXX,
+  LIBSTDCXX,
+  GCC_LIBSTDCXX // the libstdc++ of ./build_gcc.sh (-foc-use-gcc-libstdc++)
+};
+
+// The values of -stdlib=. "gcc-libstdc++" is an extension of the wrapper, the
+// same as -foc-use-gcc-libstdc++.
+constexpr const char *StdlibNames[] = {
+  "default",
+  "libc++",
+  "libstdc++",
+  "gcc-libstdc++"
+};
+
+constexpr const char *getStdlibString(Stdlib stdlib) {
+  return StdlibNames[stdlib];
+}
 
 //
 // macOS names and versions

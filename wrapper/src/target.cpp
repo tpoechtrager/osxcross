@@ -42,24 +42,6 @@
 
 namespace target {
 
-std::vector<Arch> getSupportedArchs(Compiler compiler) {
-  std::vector<Arch> result;
-  std::istringstream iss(getSupportedArchsString(compiler));
-  std::string token;
-
-  while (iss >> token)
-    result.push_back(parseArch(token.c_str()));
-
-  return result;
-}
-
-Arch getDefaultArch(Compiler compiler) {
-  std::istringstream iss(getSupportedArchsString(compiler));
-  std::string first;
-  iss >> first;
-  return parseArch(first.c_str());
-}
-
 // The macOS version in the name of an SDK directory, for SDKs without
 // SDKSettings.json: 15.4 for "/path/to/MacOSX15.4.sdk"; 0.0 if the name
 // does not start with "MacOSX".
@@ -553,12 +535,12 @@ bool Target::isGCH() {
 }
 
 
-bool Target::isClang() const { return tools::isClang(compiler); }
+bool Target::isClang() const { return toolchain::isClang(compiler); }
 
-bool Target::isGCC() const { return tools::isGCC(compiler); }
+bool Target::isGCC() const { return toolchain::isGCC(compiler); }
 
 bool Target::isKnownCompiler() const {
-  return tools::isKnownCompiler(compiler);
+  return toolchain::isKnownCompiler(compiler);
 }
 
 

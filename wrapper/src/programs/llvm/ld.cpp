@@ -158,8 +158,8 @@ int ld(int argc, char **argv, target::Target &target) {
   // ld64.lld needs both the deployment target and SDK version. Synthesize the
   // tuple when the caller only supplied the legacy option (or no version).
   if (!platformVersionSeen) {
-    const tools::OSVersion sdkVersion =
-        sdkVersionArg ? tools::parseOSVersion(sdkVersionArg)
+    const tools::toolchain::OSVersion sdkVersion =
+        sdkVersionArg ? tools::toolchain::parseOSVersion(sdkVersionArg)
                       : target.sdk.version;
 
     // The deployment target: -macos_version_min or MACOSX_DEPLOYMENT_TARGET,
@@ -170,21 +170,25 @@ int ld(int argc, char **argv, target::Target &target) {
 
     if (minimumVersion) {
       minimum = minimumVersion;
-    } else if (envMinimum && tools::parseOSVersion(envMinimum).num()) {
+    } else if (envMinimum &&
+               tools::toolchain::parseOSVersion(envMinimum).num()) {
       minimum = envMinimum;
     } else {
       // The default, as in Target::setup(): the build default (the SDK
       // version if there is none), raised to what the architecture needs.
-      tools::OSVersion defaultMinimum = target::getDefaultDeploymentTarget();
+      tools::toolchain::OSVersion defaultMinimum =
+          tools::buildconfig::getDefaultDeploymentTarget();
 
       if (!defaultMinimum.num())
         defaultMinimum = sdkVersion;
 
-      const tools::Arch arch =
-          archName ? tools::parseArch(archName) : target.triple.arch;
+      const tools::toolchain::Arch arch =
+          archName ? tools::toolchain::parseArch(archName)
+                   : target.triple.arch;
 
       defaultMinimum =
-          std::max(defaultMinimum, target::getMinDeploymentTargetForArch(arch));
+          std::max(defaultMinimum,
+                   tools::toolchain::getMinDeploymentTargetForArch(arch));
       minimum = defaultMinimum.shortStr();
     }
 
