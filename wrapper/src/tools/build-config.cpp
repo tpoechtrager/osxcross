@@ -21,11 +21,26 @@
 
 #include "tools/build-config.h"
 
+#include <algorithm>
+#include <cstdlib>
+#include <cstring>
 #include <sstream>
 #include <string>
 
 namespace tools {
 namespace buildconfig {
+
+//
+// Architectures
+//
+
+const char *getSupportedArchsString(Compiler compiler) {
+  if (isClang(compiler))
+    return OSXCROSS_SUPPORTED_ARCHS;
+  if (isGCC(compiler))
+    return OSXCROSS_GCC_TARGET_ARCHS;
+  abort();
+}
 
 std::vector<Arch> getSupportedArchs(Compiler compiler) {
   std::vector<Arch> result;
@@ -43,6 +58,27 @@ Arch getDefaultArch(Compiler compiler) {
   std::string first;
   iss >> first;
   return parseArch(first.c_str());
+}
+
+bool isArchSupported(Compiler compiler, Arch arch) {
+  const std::vector<Arch> archs = getSupportedArchs(compiler);
+  return std::find(archs.begin(), archs.end(), arch) != archs.end();
+}
+
+//
+// OSXCross
+//
+
+int BuildFlavor::parse(const char *value) {
+  if (!value || !*value)
+    return UNKNOWN_FLAVOR;
+  if (!strcmp(value, "stable"))
+    return STABLE;
+  if (!strcmp(value, "latest"))
+    return LATEST;
+  if (!strcmp(value, "llvm"))
+    return LLVM;
+  return UNKNOWN_FLAVOR;
 }
 
 } // namespace buildconfig

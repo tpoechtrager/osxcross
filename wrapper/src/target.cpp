@@ -58,8 +58,7 @@ const char *SDKInfo::getValueSource(From from) {
 }
 
 Target::Target()
-    : supportedArchs(getSupportedArchs(Compiler::CLANG)),
-      userTriple(Arch::UNKNOWN_ARCH, "", ""), mArchBits(),
+    : userTriple(Arch::UNKNOWN_ARCH, "", ""), mArchBits(),
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
       noStdincCXX(), noBuiltininc(), resourceDirGiven(),
@@ -422,15 +421,14 @@ bool Target::getMacPortsFrameworksDir(std::string &path) const {
   return dirExists(path);
 }
 
-bool Target::archSupported(const Arch arch) {
-  return std::find(supportedArchs.begin(), supportedArchs.end(), arch) !=
-         supportedArchs.end();
-}
+bool Target::checkArchsAreSupported() {
+  // build.sh sets the architectures of Clang and GCC only.
+  if (!isKnownCompiler())
+    return true;
 
-bool Target::checkArchs() {
-  for (auto a : archs) {
-    if (!archSupported(a)) {
-      err << "architecture '" << getArchName(a) << "' is not supported!"
+  for (auto arch : archs) {
+    if (!isArchSupported(compiler, arch)) {
+      err << "architecture '" << getArchName(arch) << "' is not supported!"
           << err.endl();
       return false;
     }
@@ -514,6 +512,7 @@ void Target::setCompilerPath() {
     compilerPath = buildToolPath("base-" + compilerName);
     compilerArgv0 = triple.str() + "-" + compilerName;
   } else {
+    // Clang and unknown compilers are looked up in PATH.
     if (!compilerPath.empty()) {
       compilerPath += "/";
       compilerPath += compilerName;
@@ -993,7 +992,7 @@ bool Target::setup() {
   if (hasUserTriple && darwinTriple && !deploymentTarget.num())
     deploymentTarget = tripleVersion;
 
-  if (!checkArchs())
+  if (!checkArchsAreSupported())
     return false;
 
   if (!isKnownCompiler())
@@ -1088,30 +1087,34 @@ bool Target::setup() {
   // C++ standard library
   //
 
-  // GCC brings its own libstdc++, the one that ./build_gcc.sh installed.
-  if (isGCC() && stdlib == Stdlib::GCC_LIBSTDCXX)
-    stdlib = Stdlib::LIBSTDCXX;
+  // The wrapper chooses the C++ library for Clang and GCC only. For another
+  // compiler it adds neither -stdlib= nor C++ header directories.
+  if (isClang() || isGCC()) {
+    // GCC brings its own libstdc++, the one that ./build_gcc.sh installed.
+    if (isGCC() && stdlib == Stdlib::GCC_LIBSTDCXX)
+      stdlib = Stdlib::LIBSTDCXX;
 
-  if (stdlib == Stdlib::UNSET) {
-    stdlib = libCXXIsDefaultCXXLib() ? Stdlib::LIBCXX : Stdlib::LIBSTDCXX;
-  } else if (stdlib == Stdlib::LIBCXX) {
-    if (!hasLibCXX()) {
-      err << "libc++ requires macOS SDK 10.7 (or later)" << err.endl();
-      return false;
+    if (stdlib == Stdlib::UNSET) {
+      stdlib = libCXXIsDefaultCXXLib() ? Stdlib::LIBCXX : Stdlib::LIBSTDCXX;
+    } else if (stdlib == Stdlib::LIBCXX) {
+      if (!hasLibCXX()) {
+        err << "libc++ requires macOS SDK 10.7 (or later)" << err.endl();
+        return false;
+      }
+
+      if (deploymentTarget.num() && deploymentTarget < OSVersion(10, 7)) {
+        err << "libc++ requires '-mmacosx-version-min=10.7' (or later)"
+            << err.endl();
+        return false;
+      }
     }
 
-    if (deploymentTarget.num() && deploymentTarget < OSVersion(10, 7)) {
-      err << "libc++ requires '-mmacosx-version-min=10.7' (or later)"
+    if (sdk.version >= OSVersion(10, 14) && stdlib == Stdlib::LIBSTDCXX &&
+        isClang()) {
+      err << "macOS SDK '>= 10.14' does not support libstdc++ anymore"
           << err.endl();
       return false;
     }
-  }
-
-  if (sdk.version >= OSVersion(10, 14) && stdlib == Stdlib::LIBSTDCXX &&
-      isClang()) {
-    err << "macOS SDK '>= 10.14' does not support libstdc++ anymore"
-        << err.endl();
-    return false;
   }
 
   //
@@ -1128,63 +1131,66 @@ bool Target::setup() {
   std::string cxxHeaderPath;
   StringVector cxxHeaderSubDirs;
 
-  switch (stdlib) {
-  case Stdlib::LIBCXX: {
-    cxxHeaderPath = sdk.path + "/usr/include/c++/v1";
-    if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
-      err << "cannot find " << getStdlibString(stdlib) << " headers"
-          << err.endl();
-      return false;
-    }
-    break;
-  }
-  case Stdlib::LIBSTDCXX:
-  case Stdlib::GCC_LIBSTDCXX: {
-    // GCC brings its own libstdc++ headers.
-    if (isGCC())
+  if (isClang() || isGCC()) {
+    switch (stdlib) {
+    case Stdlib::LIBCXX: {
+      cxxHeaderPath = sdk.path + "/usr/include/c++/v1";
+      if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
+        err << "cannot find " << getStdlibString(stdlib) << " headers"
+            << err.endl();
+        return false;
+      }
       break;
+    }
+    case Stdlib::LIBSTDCXX:
+    case Stdlib::GCC_LIBSTDCXX: {
+      // GCC brings its own libstdc++ headers.
+      if (isGCC())
+        break;
 
-    if (stdlib == Stdlib::GCC_LIBSTDCXX) {
-      // It is built for one architecture; only the first one is used.
-      if (archs.size() > 1)
-        warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
-                "only; using '" << getArchName(archs[0]) << "'" << warn.endl();
+      if (stdlib == Stdlib::GCC_LIBSTDCXX) {
+        // It is built for one architecture; only the first one is used.
+        if (archs.size() > 1)
+          warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
+                  "only; using '" << getArchName(archs[0]) << "'"
+             << warn.endl();
 
-      if (!findGCCInstallation(archs[0])) {
-        err << "the libstdc++ of ./build_gcc.sh is not installed for '"
-            << getArchName(archs[0]) << "'" << err.endl();
+        if (!findGCCInstallation(archs[0])) {
+          err << "the libstdc++ of ./build_gcc.sh is not installed for '"
+              << getArchName(archs[0]) << "'" << err.endl();
+          return false;
+        }
+
+        cxxHeaderPath = gccInstallDir() + "/" + gccTriple +
+                        "/include/c++/" + gccVersionDir;
+        cxxHeaderSubDirs.push_back(gccTriple);
+      } else {
+        // Use SDK libs
+        if (sdk.version <= OSVersion(10, 5))
+          cxxHeaderPath = sdk.path + "/usr/include/c++/4.0.0";
+        else
+          cxxHeaderPath = sdk.path + "/usr/include/c++/4.2.1";
+
+        // The directory with the headers of the architecture (SDK 10.6:
+        // i686-apple-darwin10 and its subdirectory x86_64) is not added:
+        // Clang knows these names and chooses by the architecture of each
+        // compile, which a name made from the tool and its Darwin version
+        // cannot.
+      }
+
+      cxxHeaderSubDirs.push_back("backward");
+
+      if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
+        err << "cannot find " << getStdlibString(stdlib) << " headers"
+            << err.endl();
         return false;
       }
 
-      cxxHeaderPath = gccInstallDir() + "/" + gccTriple +
-                      "/include/c++/" + gccVersionDir;
-      cxxHeaderSubDirs.push_back(gccTriple);
-    } else {
-      // Use SDK libs
-      if (sdk.version <= OSVersion(10, 5))
-        cxxHeaderPath = sdk.path + "/usr/include/c++/4.0.0";
-      else
-        cxxHeaderPath = sdk.path + "/usr/include/c++/4.2.1";
-
-      // The directory with the headers of the architecture (SDK 10.6:
-      // i686-apple-darwin10 and its subdirectory x86_64) is not added:
-      // Clang knows these names and chooses by the architecture of each
-      // compile, which a name made from the tool and its Darwin version
-      // cannot.
+      break;
     }
-
-    cxxHeaderSubDirs.push_back("backward");
-
-    if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
-      err << "cannot find " << getStdlibString(stdlib) << " headers"
-          << err.endl();
-      return false;
+    case Stdlib::UNSET:
+      abort();
     }
-
-    break;
-  }
-  case Stdlib::UNSET:
-    abort();
   }
 
   //
@@ -1374,27 +1380,7 @@ bool Target::setup() {
   }
 
   for (auto arch : archs) {
-    switch (arch) {
-    case Arch::I386:
-    case Arch::ARM64:
-    case Arch::ARM64E:
-    case Arch::X86_64:
-    case Arch::X86_64H:
-      break;
-    default:
-      err << "unsupported architecture: '" << getArchName(arch) << "'"
-          << err.endl();
-      return false;
-    }
-
     if (isGCC()) {
-      if (arch != Arch::X86_64 && arch != Arch::I386 &&
-          arch != Arch::ARM64) {
-        err << "gcc does not support architecture '" << getArchName(arch)
-            << "'" << err.endl();
-        return false;
-      }
-
       // arm64 needs neither -m32 nor -m64.
       if (arch != Arch::ARM64)
         addWrapperArg(arch == Arch::I386 ? "-m32" : "-m64");

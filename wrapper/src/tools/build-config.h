@@ -22,8 +22,6 @@
 #ifndef OSXCROSS_WRAPPER_TOOLS_BUILD_CONFIG_H
 #define OSXCROSS_WRAPPER_TOOLS_BUILD_CONFIG_H
 
-#include <cstdlib>
-#include <cstring>
 #include <vector>
 
 #include "tools/toolchain.h"
@@ -47,17 +45,14 @@ constexpr const char *getDefaultTarget() { return OSXCROSS_TARGET; }
 
 // The architectures that build.sh set for the compiler: SUPPORTED_ARCHS for
 // Clang, GCC_TARGET_ARCHS for GCC. Other compilers have none and abort.
-inline const char *getSupportedArchsString(Compiler compiler) {
-  if (isClang(compiler))
-    return OSXCROSS_SUPPORTED_ARCHS;
-  if (isGCC(compiler))
-    return OSXCROSS_GCC_TARGET_ARCHS;
-  abort();
-}
+const char *getSupportedArchsString(Compiler compiler);
 
 // The same as a list; the default architecture is the first one.
 std::vector<Arch> getSupportedArchs(Compiler compiler);
 Arch getDefaultArch(Compiler compiler);
+
+// True if build.sh set arch for the compiler (see getSupportedArchs()).
+bool isArchSupported(Compiler compiler, Arch arch);
 
 //
 // Deployment target
@@ -124,17 +119,7 @@ private:
     UNKNOWN_FLAVOR
   };
 
-  static int parse(const char *value) {
-    if (!value || !*value)
-      return UNKNOWN_FLAVOR;
-    if (!strcmp(value, "stable"))
-      return STABLE;
-    if (!strcmp(value, "latest"))
-      return LATEST;
-    if (!strcmp(value, "llvm"))
-      return LLVM;
-    return UNKNOWN_FLAVOR;
-  }
+  static int parse(const char *value);
 
   int type;
 };

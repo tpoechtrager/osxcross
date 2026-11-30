@@ -442,8 +442,10 @@ bool parse(int argc, char **argv, Target &target) {
   // The compiler's options with a value, so that "-c" in "-o -c" is
   // taken as the file name (upstream-compiler-option-tables/options.cpp)
   options.add(PassthroughCompilerOptions);
-  options.add(target.isClang() ? PassthroughClangOptions
-                               : PassthroughGCCOptions);
+  if (target.isClang())
+    options.add(PassthroughClangOptions);
+  else if (target.isGCC())
+    options.add(PassthroughGCCOptions);
 
   target.userArgs.reserve(expanded.argc);
 

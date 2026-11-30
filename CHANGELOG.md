@@ -40,6 +40,9 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - GCC now checks `-arch`, `-m32` and `-m64` against the architectures it was built for, not those  
+    of Clang. `o64-gcc -arch arm64` with a GCC without arm64 now reports "architecture 'arm64' is  
+    not supported!" instead of "cannot execute '.../arm64-apple-darwin23.5-base-gcc'".
   - `-arch i486`, `-arch i586` and `-arch i686` work again and are treated as `i386`, with a warning  
     such as "'-arch': 'i686' != 'i386'". The same goes for these names in `-target` and in program  
     names. Previously, they were rejected as not supported.

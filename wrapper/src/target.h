@@ -174,8 +174,9 @@ struct Target {
   bool getMacPortsLibDir(std::string &path) const;
   bool getMacPortsFrameworksDir(std::string &path) const;
 
-  bool archSupported(const Arch arch);
-  bool checkArchs();
+  // Prints an error and returns false if one of archs is not among the
+  // architectures that build.sh set for the compiler.
+  bool checkArchsAreSupported();
   void addArch(const Arch arch);
   bool haveArch(const Arch arch);
 
@@ -229,9 +230,8 @@ struct Target {
   //
   // Fixed per wrapper build and installation
   //
-  BuildFlavor buildFlavor;          // stable | latest | llvm
-  std::vector<Arch> supportedArchs; // SUPPORTED_ARCHS of this build
-  std::string execDir;              // directory of the running executable
+  BuildFlavor buildFlavor; // stable | latest | llvm
+  std::string execDir;     // directory of the running executable
 
   //
   // Target (from the tool name and the command line)
