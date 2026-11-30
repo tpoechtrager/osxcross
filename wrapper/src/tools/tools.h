@@ -140,6 +140,10 @@ public:
   info("info", FG_LIGHT_MAGENTA), warnInfo("info", FG_LIGHT_MAGENTA),
   note("note", FG_LIGHT_MAGENTA);
 
+// Warns that extension, such as "'-stdlib='", is an extension of OSXCross,
+// unless OSXCROSS_NO_EXTENSION_WARNINGS is set.
+void warnExtension(const char *extension);
+
 //
 // Executable path
 //

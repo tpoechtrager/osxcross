@@ -101,6 +101,16 @@ bool isTerminal() {
   return StderrIsTerminal;
 }
 
+void warnExtension(const char *extension) {
+  static const bool NoExtensionWarnings =
+      !!getenv("OSXCROSS_NO_EXTENSION_WARNINGS");
+  if (NoExtensionWarnings)
+    return;
+  warn << extension << " is an osxcross extension" << warn.endl();
+  warnInfo << "you can silence this warning via "
+           << "'OSXCROSS_NO_EXTENSION_WARNINGS=1' (env)" << warnInfo.endl();
+}
+
 //
 // Executable path
 //

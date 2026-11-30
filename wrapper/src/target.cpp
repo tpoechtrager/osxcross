@@ -161,8 +161,31 @@ static std::string makeAbsolutePath(const std::string &path) {
   return std::string(cwd) + PathDiv + path;
 }
 
+// The architecture that -m32 (bits 32) or -m64 (bits 64) makes of arch, as
+// with Clang and GCC: i386 and x86_64 change into each other, and x86_64h
+// becomes i386 with -m32. arm64 and arm64e stay with -m64; with -m32, the
+// result is UNKNOWN_ARCH, since macOS has no 32-bit ARM.
+static Arch applyArchBits(Arch arch, int bits) {
+  switch (arch) {
+  case Arch::I386:
+  case Arch::I486:
+  case Arch::I586:
+  case Arch::I686:
+    return bits == 64 ? Arch::X86_64 : arch;
+  case Arch::X86_64:
+  case Arch::X86_64H:
+    return bits == 32 ? Arch::I386 : arch;
+  case Arch::ARM64:
+  case Arch::AARCH64:
+  case Arch::ARM64E:
+    return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
+  default:
+    return arch;
+  }
+}
+
 Target::Target()
-    : supportedArchs(getSupportedArchs(Compiler::CLANG)),
+    : supportedArchs(getSupportedArchs(Compiler::CLANG)), mArchBits(),
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
       noStdincCXX(), noBuiltininc(), resourceDirGiven(),
@@ -548,7 +571,7 @@ bool Target::libCXXIsDefaultCXXLib() const {
     deploymentTarget = sdk.version;
 
   return stdlib != Stdlib::LIBSTDCXX && stdlib != Stdlib::GCC_LIBSTDCXX &&
-         hasLibCXX() && !isGCC() &&
+         hasLibCXX() && isClang() &&
          (deploymentTarget >= OSVersion(10, 9) ||
           sdk.version >= OSVersion(10, 14));
 }
@@ -986,14 +1009,42 @@ bool Target::setup() {
   // Architectures, SDK, triple and compiler
   //
 
-  // GCC builds for one architecture: the last -arch, -m32 or -m64 counts.
-  if (isGCC() && !archs.empty()) {
-    triple.arch = archs.back();
-    archs.assign(1, triple.arch);
-  }
+  if (archs.empty()) {
+    // Without -arch, -m32 and -m64 change the architecture of the triple,
+    // as with Clang and GCC.
+    if (mArchBits) {
+      const Arch arch = applyArchBits(triple.arch, mArchBits);
 
-  if (archs.empty())
+      if (arch == Arch::UNKNOWN_ARCH) {
+        err << "'-m" << mArchBits << "' is not supported for '"
+            << getArchName(triple.arch) << "': macOS has no 32-bit ARM"
+            << err.endl();
+        return false;
+      }
+
+      // GCC for arm64 does not know -m64; the wrapper accepts it as Clang
+      // does.
+      if (isGCC() && mArchBits == 64 && arch == Arch::ARM64)
+        warnExtension("'-m64' for 'arm64'");
+
+      triple.arch = arch;
+    }
+
     addArch(triple.arch);
+  } else if (isGCC()) {
+    // With -arch, -m32 and -m64 have no effect. GCC's driver warns about
+    // the conflict, but never sees the options, so the wrapper does.
+    const Arch arch = archs.back();
+
+    if (mArchBits && applyArchBits(arch, mArchBits) != arch)
+      warn << "'-m" << mArchBits << "' conflicts with '-arch "
+           << getArchName(arch) << "' ('-m" << mArchBits << "' ignored)"
+           << warn.endl();
+
+    // GCC builds for one architecture: the last -arch counts.
+    triple.arch = arch;
+    archs.assign(1, arch);
+  }
 
   // -mmacosx-version-min wins over MACOSX_DEPLOYMENT_TARGET. The compiler
   // must not see the variable, as it would read it itself.
@@ -1119,7 +1170,7 @@ bool Target::setup() {
   }
 
   if (sdk.version >= OSVersion(10, 14) && stdlib == Stdlib::LIBSTDCXX &&
-      !isGCC()) {
+      isClang()) {
     err << "macOS SDK '>= 10.14' does not support libstdc++ anymore"
         << err.endl();
     return false;
@@ -1408,9 +1459,6 @@ bool Target::setup() {
             << "'" << err.endl();
         return false;
       }
-
-      if (archs.size() > 1)
-        continue;
 
       // arm64 needs neither -m32 nor -m64.
       if (arch != Arch::ARM64)

@@ -48,16 +48,6 @@ int debug = 0;
 
 namespace {
 
-void warnExtension(const char *extension) {
-  static const bool NoExtensionWarnings =
-      !!getenv("OSXCROSS_NO_EXTENSION_WARNINGS");
-  if (NoExtensionWarnings)
-    return;
-  warn << extension << " is an osxcross extension" << warn.endl();
-  warnInfo << "you can silence this warning via "
-           << "'OSXCROSS_NO_EXTENSION_WARNINGS=1' (env)" << warnInfo.endl();
-}
-
 //
 // Command Line Options
 //
@@ -84,34 +74,32 @@ bool versionMin(const ParsedOption &opt) {
 }
 
 bool arch(const ParsedOption &opt) {
-  Arch arch;
-
   if (!strcmp(opt.name, "-arch")) {
-    arch = parseArch(opt.val);
+    const Arch arch = parseArch(opt.val);
 
-    if (arch == Arch::UNKNOWN_ARCH)
-      warn << "'-arch': unknown architecture '" << opt.val << "'"
-           << warn.endl();
+    if (arch == Arch::UNKNOWN_ARCH) {
+      err << "'-arch': unknown architecture '" << opt.val << "'"
+          << err.endl();
+      return false;
+    }
 
     const char *name = getArchName(arch);
 
     if (strcmp(opt.val, name))
       warn << "'-arch': '" << opt.val << "' != '" << name << "'"
            << warn.endl();
+
+    opt.target.addArch(arch);
+  } else if (!strcmp(opt.name, "-m32")) {
+    opt.target.mArchBits = 32;
+  } else if (!strcmp(opt.name, "-m64")) {
+    opt.target.mArchBits = 64;
   } else {
-    if (!strcmp(opt.name, "-m16") || !strcmp(opt.name, "-mx32")) {
-      err << "'" << opt.name << "' is not supported" << err.endl();
-      return false;
-    } else if (!strcmp(opt.name, "-m32")) {
-      arch = Arch::I386;
-    } else if (!strcmp(opt.name, "-m64")) {
-      arch = Arch::X86_64;
-    } else {
-      __builtin_unreachable();
-    }
+    // -m16, -mx32
+    err << "'" << opt.name << "' is not supported" << err.endl();
+    return false;
   }
 
-  opt.target.addArch(arch);
   return true;
 }
 

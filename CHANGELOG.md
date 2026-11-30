@@ -28,6 +28,10 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - `-m64` now keeps arm64 and arm64e, as with Clang: `oa64-clang -m64` compiles for arm64, not for  
+    x86_64 (#443). `-m32` with arm64 is an error, since macOS has no 32-bit ARM. With `-arch`,  
+    `-m32` and `-m64` have no effect, as with Clang and GCC; GCC warns about a conflict such as  
+    `-arch x86_64 -m32`.
   - A program name that is no target, such as `mips-apple-darwin24.4-clang`, now gives an error that  
     says why, such as "unknown architecture 'mips'", instead of only "while detecting target". The  
     aliases such as `o64` and `oa64` now also work with `cc`, `c++` and the programs of the wrapper,  
