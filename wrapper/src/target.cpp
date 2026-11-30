@@ -1452,13 +1452,10 @@ bool Target::setup() {
     }
   } else if (isGCC()) {
     if (userArgs.empty() || (userArgs.size() == 1 && userArgs[0] == "-v")) {
-      //
-      // HACK:
-      // Discard all arguments besides the first one
-      // (which is <arch>-apple-darwinXX-gcc) to fix the issue
-      // described in #135.
-      //
-
+      // Without arguments, or with only -v, GCC prints its usage or its
+      // version. The arguments of the wrapper contain input files, such as
+      // the static libgcc.a, so GCC would link them and fail with an
+      // undefined _main (#135). Keep only the program name then.
       wrapperArgs.resize(1);
     }
   }
