@@ -19,13 +19,14 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#include "tools/target-tools.h"
+#include "tools/toolchain.h"
 #include "target.h"
 
 #include <cstring>
 #include <sstream>
 
-namespace targettools {
+namespace tools {
+namespace toolchain {
 
 //
 // macOS names and versions
@@ -180,4 +181,5 @@ bool AppleTriple::parse(const char *str, bool allowOnlyDarwinAsOsName,
   return true;
 }
 
-} // namespace targettools
+} // namespace toolchain
+} // namespace tools

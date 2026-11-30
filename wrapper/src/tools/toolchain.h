@@ -19,17 +19,16 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_TOOLS_TARGET_TOOLS_H
-#define OSXCROSS_WRAPPER_TOOLS_TARGET_TOOLS_H
+#ifndef OSXCROSS_WRAPPER_TOOLS_TOOLCHAIN_H
+#define OSXCROSS_WRAPPER_TOOLS_TOOLCHAIN_H
 
 #include <string>
 
 #include "tools/tools.h"
 
 // Target triples: building them and splitting them into their parts.
-namespace targettools {
-
-using namespace tools;
+namespace tools {
+namespace toolchain {
 
 //
 // macOS names and versions
@@ -94,6 +93,7 @@ struct AppleTriple {
   std::string errorMessage;
 };
 
-} // namespace targettools
+} // namespace toolchain
+} // namespace tools
 
-#endif // OSXCROSS_WRAPPER_TOOLS_TARGET_TOOLS_H
+#endif // OSXCROSS_WRAPPER_TOOLS_TOOLCHAIN_H

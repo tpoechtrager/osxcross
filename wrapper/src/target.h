@@ -28,12 +28,12 @@
 #include <vector>
 
 #include "tools/tools.h"
-#include "tools/target-tools.h"
+#include "tools/toolchain.h"
 
 namespace target {
 
 using namespace tools;
-using namespace targettools;
+using namespace toolchain;
 
 //
 // Default values for the Target struct

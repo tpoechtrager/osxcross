@@ -70,7 +70,7 @@ SRCS= \
  tools/plist.cpp \
  tools/process.cpp \
  tools/response-file.cpp \
- tools/target-tools.cpp \
+ tools/toolchain.cpp \
  target.cpp \
  programs/programs.cpp \
  programs/argument-parser.cpp \
