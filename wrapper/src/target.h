@@ -292,7 +292,7 @@ struct Target {
   std::string gccVersionDir;
   // Of the GCC installed by ./build_gcc.sh, as in its directory names:
   // aarch64-apple-darwin24.4 for arm64 (see findGCCInstallation())
-  AppleTriple gccTriple;
+  std::string gccTriple;
 
   //
   // Command line

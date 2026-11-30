@@ -103,7 +103,6 @@ namespace {
 // The names of the architectures, in the order of Arch.
 const char *const ArchNames[] = {
   "arm64",
-  "aarch64",
   "arm64e",
   "i386",
   "x86_64",
@@ -146,7 +145,6 @@ Arch applyArchBits(Arch arch, int bits) {
   case Arch::X86_64H:
     return bits == 32 ? Arch::I386 : arch;
   case Arch::ARM64:
-  case Arch::AARCH64:
   case Arch::ARM64E:
     return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
   default:
@@ -259,15 +257,15 @@ static OSVersion getOSVersion(const std::string &os) {
 // The GCC installation of ./build_gcc.sh
 //
 
-Arch getGCCInstallArch(Arch arch) {
+const char *getGCCInstallArchName(Arch arch) {
   switch (arch) {
   case Arch::ARM64:
-    return Arch::AARCH64;
+    return "aarch64";
   case Arch::I386:
   case Arch::X86_64:
-    return Arch::X86_64;
+    return "x86_64";
   default:
-    return Arch::UNKNOWN_ARCH;
+    return nullptr;
   }
 }
 

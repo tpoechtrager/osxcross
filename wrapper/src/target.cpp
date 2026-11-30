@@ -726,19 +726,20 @@ std::string Target::gccInstallDir() const {
 // aarch64-apple-darwin27. The highest installed version wins. Returns false
 // if there is none for arch.
 bool Target::findGCCInstallation(Arch arch) {
-  const Arch gccInstallArch = getGCCInstallArch(arch);
+  const char *gccArch = getGCCInstallArchName(arch);
 
-  if (gccInstallArch == Arch::UNKNOWN_ARCH)
+  if (!gccArch)
     return false;
 
-  const AppleTriple installTriple(gccInstallArch, triple.vendor, triple.os);
+  const std::string installTriple =
+      std::string(gccArch) + "-" + triple.vendor + "-" + triple.os;
 
   // The directory name is kept as it is, since it cannot be rebuilt from
   // the version: "16" and "16.0.0" are the same version.
   std::vector<std::pair<GCCVersion, std::string>> v;
 
   const std::string headerDir =
-      gccInstallDir() + "/" + installTriple.str() + "/include/c++";
+      gccInstallDir() + "/" + installTriple + "/include/c++";
 
   for (const std::string &entry : listFiles(headerDir)) {
     if (entry[0] != '.')
@@ -758,14 +759,14 @@ bool Target::findGCCInstallation(Arch arch) {
 // findGCCInstallation(). The i386 libraries are a multilib of the x86_64 GCC
 // installation.
 std::string Target::gccLibDir(Arch arch) const {
-  return gccInstallDir() + "/lib/gcc/" + gccTriple.str() + "/" + gccVersionDir +
+  return gccInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
 // The directory of libstdc++ and libsupc++ of the GCC found by
 // findGCCInstallation().
 std::string Target::gccLibstdcxxDir(Arch arch) const {
-  return gccInstallDir() + "/" + gccTriple.str() + "/lib" +
+  return gccInstallDir() + "/" + gccTriple + "/lib" +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
@@ -1155,9 +1156,9 @@ bool Target::setup() {
         return false;
       }
 
-      cxxHeaderPath = gccInstallDir() + "/" + gccTriple.str() +
+      cxxHeaderPath = gccInstallDir() + "/" + gccTriple +
                       "/include/c++/" + gccVersionDir;
-      cxxHeaderSubDirs.push_back(gccTriple.str());
+      cxxHeaderSubDirs.push_back(gccTriple);
     } else {
       // Use SDK libs
       if (sdk.version <= OSVersion(10, 5))

@@ -186,7 +186,6 @@ constexpr Compiler getDefaultCXXCompilerIdentifier() {
 
 enum Arch {
   ARM64,
-  AARCH64,
   ARM64E,
   I386,
   X86_64,
@@ -250,9 +249,9 @@ OSVersion parseMacOSName(const std::string &os);
 //
 
 // The architecture in the names of the GCC installation of ./build_gcc.sh
-// for code of arch: aarch64 for arm64, x86_64 for x86_64 and i386 (a multilib
-// of it). UNKNOWN_ARCH if GCC has none for arch, as for arm64e.
-Arch getGCCInstallArch(Arch arch);
+// for code of arch: "aarch64" for arm64, "x86_64" for x86_64 and i386 (a
+// multilib of it). nullptr if GCC has none for arch, as for arm64e.
+const char *getGCCInstallArchName(Arch arch);
 
 //
 // AppleTriple

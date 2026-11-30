@@ -59,8 +59,11 @@ int man(int argc, char **argv, Target &target) {
   // GCC names its manual pages after the triple of its installation, such as
   // x86_64-apple-darwin24.4-gcc.1. They are the same for every architecture,
   // so those of the default architecture of GCC are taken.
-  AppleTriple gccTriple;
-  gccTriple.arch = getGCCInstallArch(getDefaultArch(Compiler::GCC));
+  const AppleTriple defaultTriple;
+  const char *gccArch = getGCCInstallArchName(getDefaultArch(Compiler::GCC));
+  const std::string gccTriple = std::string(gccArch ? gccArch : "unknown") +
+                                "-" + defaultTriple.vendor + "-" +
+                                defaultTriple.os;
 
   std::vector<std::string> args;
   args.push_back("man");
@@ -75,7 +78,7 @@ int man(int argc, char **argv, Target &target) {
 
     for (const char *mp : gccManPages) {
       if (arg == mp) {
-        arg = gccTriple.str() + "-" + arg;
+        arg = gccTriple + "-" + arg;
         break;
       }
     }
