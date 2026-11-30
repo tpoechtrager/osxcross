@@ -13,6 +13,8 @@ All notable changes to OSXCross, newest first.
 ### Changed
 
 - wrapper:
+  - GCC with several `-arch` options still compiles for the last one only, but now says so: "gcc can  
+    compile for one architecture only: using the last '-arch arm64'".
   - `-stdlib=` and `-foc-use-gcc-libstdc++` now win over the C++ library in the program name, as in  
     `o64-clang++-libc++ -stdlib=libstdc++`; the last one given counts. Previously, the wrapper  
     ignored them with a warning.

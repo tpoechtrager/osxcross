@@ -1032,16 +1032,20 @@ bool Target::setup() {
 
     addArch(triple.arch);
   } else if (isGCC()) {
-    // With -arch, -m32 and -m64 have no effect. GCC's driver warns about
-    // the conflict, but never sees the options, so the wrapper does.
+    // GCC builds for one architecture: the last -arch counts.
     const Arch arch = archs.back();
 
+    if (archs.size() > 1)
+      warn << "gcc can compile for one architecture only: using the last "
+           << "'-arch " << getArchName(arch) << "'" << warn.endl();
+
+    // With -arch, -m32 and -m64 have no effect. GCC's driver warns about
+    // the conflict, but never sees the options, so the wrapper does.
     if (mArchBits && applyArchBits(arch, mArchBits) != arch)
       warn << "'-m" << mArchBits << "' conflicts with '-arch "
            << getArchName(arch) << "' ('-m" << mArchBits << "' ignored)"
            << warn.endl();
 
-    // GCC builds for one architecture: the last -arch counts.
     triple.arch = arch;
     archs.assign(1, arch);
   }
