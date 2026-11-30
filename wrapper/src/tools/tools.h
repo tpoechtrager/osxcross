@@ -223,6 +223,10 @@ inline const char *getFileName(const std::string &file) {
 // a file in the root directory and "." for a name without '/'.
 std::string getDirName(const std::string &file);
 
+// path, made absolute with the current directory if it is relative. Unlike
+// realpath(), it keeps symlinks.
+std::string makeAbsolutePath(const std::string &path);
+
 } // namespace tools
 
 #endif // OSXCROSS_WRAPPER_TOOLS_H

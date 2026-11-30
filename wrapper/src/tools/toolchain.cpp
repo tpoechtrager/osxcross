@@ -84,6 +84,37 @@ bool OSVersion::matchesString(const char *versionStr) const {
   }
 }
 
+ClangVersion parseClangVersionFromDirName(const char *name) {
+  if (*name < '0' || *name > '9' ||
+      strspn(name, "0123456789.") != strlen(name))
+    return ClangVersion();
+
+  return parseClangVersion(name);
+}
+
+//
+// Architectures
+//
+
+Arch applyArchBits(Arch arch, int bits) {
+  switch (arch) {
+  case Arch::I386:
+  case Arch::I486:
+  case Arch::I586:
+  case Arch::I686:
+    return bits == 64 ? Arch::X86_64 : arch;
+  case Arch::X86_64:
+  case Arch::X86_64H:
+    return bits == 32 ? Arch::I386 : arch;
+  case Arch::ARM64:
+  case Arch::AARCH64:
+  case Arch::ARM64E:
+    return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
+  default:
+    return arch;
+  }
+}
+
 //
 // macOS names and versions
 //

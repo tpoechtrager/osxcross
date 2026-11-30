@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <initializer_list>
@@ -32,7 +31,6 @@
 #include <vector>
 
 #include <strings.h>
-#include <unistd.h>
 
 #include "tools/tools.h"
 #include "tools/process.h"
@@ -42,86 +40,21 @@
 
 namespace target {
 
-// The macOS version in the name of an SDK directory, for SDKs without
-// SDKSettings.json: 15.4 for "/path/to/MacOSX15.4.sdk"; 0.0 if the name
-// does not start with "MacOSX".
-static OSVersion parseSDKVersionFromDirName(std::string sdkPath) {
-  // Ignore trailing slashes, as in "MacOSX15.4.sdk/".
-  while (!sdkPath.empty() && sdkPath.back() == PathDiv)
-    sdkPath.pop_back();
-
-  // MacOSX.sdk may be a symlink to a versioned SDK directory.
-  // Resolve it only to determine the version, preserving the selected SDK.
-  if (!strcasecmp(getFileName(sdkPath), "MacOSX.sdk")) {
-    char *resolved = realpath(sdkPath.c_str(), nullptr);
-    if (resolved) {
-      sdkPath = resolved;
-      free(resolved);
-    }
-  }
-
-  const char *sdkName = getFileName(sdkPath);
-
-  if (strncasecmp(sdkName, "MacOSX", 6))
-    return OSVersion();
-
-  return parseOSVersion(sdkName + 6);
-}
-
-// Where a value of the SDK comes from, as text for the debug output.
-static const char *getSDKValueSource(SDKInfo::From from) {
+const char *SDKInfo::getValueSource(From from) {
   switch (from) {
-  case SDKInfo::From::SETTINGS_JSON:
+  case From::SETTINGS_JSON:
     return "SDKSettings.json";
-  case SDKInfo::From::SETTINGS_PLIST:
+  case From::SETTINGS_PLIST:
     return "SDKSettings.plist";
-  case SDKInfo::From::DIRECTORY_NAME:
+  case From::DIRECTORY_NAME:
     return "SDK directory name";
-  case SDKInfo::From::SDK_VERSION:
+  case From::SDK_VERSION:
     return "SDK version";
-  case SDKInfo::From::UNKNOWN_FROM:
+  case From::UNKNOWN_FROM:
     break;
   }
 
   return "unknown";
-}
-
-// path, made absolute with the current directory if it is relative.
-// Symlinks are kept: for SDKs without SDKSettings.json the version comes
-// from the directory name.
-static std::string makeAbsolutePath(const std::string &path) {
-  if (path.empty() || path[0] == PathDiv)
-    return path;
-
-  char cwd[PATH_MAX];
-
-  if (!getcwd(cwd, sizeof(cwd)))
-    return path;
-
-  return std::string(cwd) + PathDiv + path;
-}
-
-// The architecture that -m32 (bits 32) or -m64 (bits 64) makes of arch, as
-// with Clang and GCC: i386 and x86_64 change into each other, and x86_64h
-// becomes i386 with -m32. arm64 and arm64e stay with -m64; with -m32, the
-// result is UNKNOWN_ARCH, since macOS has no 32-bit ARM.
-static Arch applyArchBits(Arch arch, int bits) {
-  switch (arch) {
-  case Arch::I386:
-  case Arch::I486:
-  case Arch::I586:
-  case Arch::I686:
-    return bits == 64 ? Arch::X86_64 : arch;
-  case Arch::X86_64:
-  case Arch::X86_64H:
-    return bits == 32 ? Arch::I386 : arch;
-  case Arch::ARM64:
-  case Arch::AARCH64:
-  case Arch::ARM64E:
-    return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
-  default:
-    return arch;
-  }
 }
 
 Target::Target()
@@ -260,6 +193,29 @@ SDKInfo Target::readSDKInfo(const std::string &path, const char *from) {
   return sdkInfo;
 }
 
+OSVersion Target::parseSDKVersionFromDirName(std::string sdkPath) {
+  // Ignore trailing slashes, as in "MacOSX15.4.sdk/".
+  while (!sdkPath.empty() && sdkPath.back() == PathDiv)
+    sdkPath.pop_back();
+
+  // MacOSX.sdk may be a symlink to a versioned SDK directory.
+  // Resolve it only to determine the version, preserving the selected SDK.
+  if (!strcasecmp(getFileName(sdkPath), "MacOSX.sdk")) {
+    char *resolved = realpath(sdkPath.c_str(), nullptr);
+    if (resolved) {
+      sdkPath = resolved;
+      free(resolved);
+    }
+  }
+
+  const char *sdkName = getFileName(sdkPath);
+
+  if (strncasecmp(sdkName, "MacOSX", 6))
+    return OSVersion();
+
+  return parseOSVersion(sdkName + 6);
+}
+
 bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
   //
   // SDK path
@@ -345,7 +301,7 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
 
     if (sdk.version.num())
       rows.push_back({"version", sdk.version.shortStr(),
-                      getSDKValueSource(sdk.version.from)});
+                      SDKInfo::getValueSource(sdk.version.from)});
     else
       rows.push_back({"version", "unknown",
                       "not in SDKSettings.json, SDKSettings.plist or the "
@@ -354,17 +310,17 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
     if (sdk.minDeploymentTarget.num())
       rows.push_back({"min deployment target",
                       sdk.minDeploymentTarget.displayStr(),
-                      getSDKValueSource(sdk.minDeploymentTarget.from)});
+                      SDKInfo::getValueSource(sdk.minDeploymentTarget.from)});
 
     if (sdk.maxDeploymentTarget.num())
       rows.push_back({"max deployment target",
                       sdk.maxDeploymentTarget.displayStr(),
-                      getSDKValueSource(sdk.maxDeploymentTarget.from)});
+                      SDKInfo::getValueSource(sdk.maxDeploymentTarget.from)});
 
     rows.push_back({"display name", sdk.displayName,
-                    getSDKValueSource(sdk.displayName.from)});
+                    SDKInfo::getValueSource(sdk.displayName.from)});
     rows.push_back({"canonical name", sdk.canonicalName,
-                    getSDKValueSource(sdk.canonicalName.from)});
+                    SDKInfo::getValueSource(sdk.canonicalName.from)});
 
     size_t nameWidth = 0;
     size_t valueWidth = 0;
@@ -573,18 +529,6 @@ void Target::setCompilerPath() {
   }
 }
 
-// Returns the clang version from the name of a resource directory, e.g. 18
-// for lib/clang/18 or 15.0.7 for lib/clang/15.0.7. Other names such as
-// 64bit give 0.0 and are ignored; parseClangVersion() alone would read
-// 64bit as clang 64.
-static ClangVersion parseClangVersionFromDirName(const char *name) {
-  if (*name < '0' || *name > '9' ||
-      strspn(name, "0123456789.") != strlen(name))
-    return ClangVersion();
-
-  return parseClangVersion(name);
-}
-
 bool Target::findClangIntrinsicHeadersAndVersion(std::string &path) {
   assert(isClang());
 
@@ -771,63 +715,6 @@ bool Target::findClangIntrinsicHeadersAndVersion(std::string &path) {
   return found(intrinDir, cv);
 }
 
-void Target::addWrapperArg(const std::string &arg) {
-  wrapperArgs.push_back(arg);
-}
-
-void Target::addWrapperArgs(const StringVector &args) {
-  wrapperArgs.insert(wrapperArgs.end(), args.begin(), args.end());
-}
-
-// Adds args to dest as options that the compiler may not use, for example
-// -nostdinc++ when only linking. Clang warns about an unused option, which
-// -Werror makes an error, but not about the user's unused options if these are
-// the only ones that it ignores: Clang 14 added --start-no-unused-arguments
-// and --end-no-unused-arguments for that. The options stay together, so an
-// option with a separate value belongs in one call. GCC does not warn. Clang
-// before 14 gets -Qunused-arguments once, which hides the unused options of
-// the user as well.
-void Target::addMaybeUnusedArgs(StringVector &dest, const std::string *first,
-                                const std::string *last) {
-  if (first == last)
-    return;
-
-  if (isClang() && clangVersion >= ClangVersion(14, 0)) {
-    dest.push_back("--start-no-unused-arguments");
-    dest.insert(dest.end(), first, last);
-    dest.push_back("--end-no-unused-arguments");
-    return;
-  }
-
-  dest.insert(dest.end(), first, last);
-
-  // It applies to the whole command line, so once is enough.
-  if (isClang() && !qUnusedAdded) {
-    dest.push_back("-Qunused-arguments");
-    qUnusedAdded = true;
-  }
-}
-
-void Target::addMaybeUnusedArgs(StringVector &dest, const StringVector &args) {
-  addMaybeUnusedArgs(dest, args.data(), args.data() + args.size());
-}
-
-void Target::addMaybeUnusedWrapperArgs(const StringVector &args) {
-  addMaybeUnusedArgs(wrapperArgs, args);
-}
-
-void Target::addMaybeUnusedWrapperArg(const std::string &arg) {
-  addMaybeUnusedArgs(wrapperArgs, &arg, &arg + 1);
-}
-
-// The GCC runtime is linked statically, unless the user asks for the shared
-// one.
-static bool useStaticGCCRuntime() {
-  // The variable does not change while the wrapper runs, so read it once.
-  static const bool UseStatic = !getenv("OSXCROSS_GCC_NO_STATIC_RUNTIME");
-  return UseStatic;
-}
-
 // The OSXCross target directory, where ./build_gcc.sh installs GCC.
 std::string Target::gccInstallDir() const {
   return execDir + "/..";
@@ -943,6 +830,61 @@ void Target::addGCCRuntimeLibs(Arch arch) {
     args.push_back("-Wl,-no_compact_unwind");
 
   addMaybeUnusedWrapperArgs(args);
+}
+
+bool Target::useStaticGCCRuntime() {
+  // The variable does not change while the wrapper runs, so read it once.
+  static const bool UseStatic = !getenv("OSXCROSS_GCC_NO_STATIC_RUNTIME");
+  return UseStatic;
+}
+
+void Target::addWrapperArg(const std::string &arg) {
+  wrapperArgs.push_back(arg);
+}
+
+void Target::addWrapperArgs(const StringVector &args) {
+  wrapperArgs.insert(wrapperArgs.end(), args.begin(), args.end());
+}
+
+// Adds args to dest as options that the compiler may not use, for example
+// -nostdinc++ when only linking. Clang warns about an unused option, which
+// -Werror makes an error, but not about the user's unused options if these are
+// the only ones that it ignores: Clang 14 added --start-no-unused-arguments
+// and --end-no-unused-arguments for that. The options stay together, so an
+// option with a separate value belongs in one call. GCC does not warn. Clang
+// before 14 gets -Qunused-arguments once, which hides the unused options of
+// the user as well.
+void Target::addMaybeUnusedArgs(StringVector &dest, const std::string *first,
+                                const std::string *last) {
+  if (first == last)
+    return;
+
+  if (isClang() && clangVersion >= ClangVersion(14, 0)) {
+    dest.push_back("--start-no-unused-arguments");
+    dest.insert(dest.end(), first, last);
+    dest.push_back("--end-no-unused-arguments");
+    return;
+  }
+
+  dest.insert(dest.end(), first, last);
+
+  // It applies to the whole command line, so once is enough.
+  if (isClang() && !qUnusedAdded) {
+    dest.push_back("-Qunused-arguments");
+    qUnusedAdded = true;
+  }
+}
+
+void Target::addMaybeUnusedArgs(StringVector &dest, const StringVector &args) {
+  addMaybeUnusedArgs(dest, args.data(), args.data() + args.size());
+}
+
+void Target::addMaybeUnusedWrapperArgs(const StringVector &args) {
+  addMaybeUnusedArgs(wrapperArgs, args);
+}
+
+void Target::addMaybeUnusedWrapperArg(const std::string &arg) {
+  addMaybeUnusedArgs(wrapperArgs, &arg, &arg + 1);
 }
 
 bool Target::setup() {

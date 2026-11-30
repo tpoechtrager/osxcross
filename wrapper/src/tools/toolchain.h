@@ -111,6 +111,12 @@ inline ClangVersion parseClangVersion(const char *ver) {
   return parseOSVersion(ver);
 }
 
+// Returns the clang version from the name of a resource directory, e.g. 18
+// for lib/clang/18 or 15.0.7 for lib/clang/15.0.7. Other names such as
+// 64bit give 0.0 and are ignored; parseClangVersion() alone would read
+// 64bit as clang 64.
+ClangVersion parseClangVersionFromDirName(const char *name);
+
 typedef OSVersion LLVMVersion;
 inline LLVMVersion parseLLVMVersion(const char *ver) {
   return parseOSVersion(ver);
@@ -222,6 +228,12 @@ inline Arch parseArch(const char *arch) {
 
   return Arch::UNKNOWN_ARCH;
 }
+
+// The architecture that -m32 (bits 32) or -m64 (bits 64) makes of arch, as
+// with Clang and GCC: i386 and x86_64 change into each other, and x86_64h
+// becomes i386 with -m32. arm64 and arm64e stay with -m64; with -m32, the
+// result is UNKNOWN_ARCH, since macOS has no 32-bit ARM.
+Arch applyArchBits(Arch arch, int bits);
 
 // The oldest macOS version that runs the architecture: 11.0 for arm64 and
 // arm64e, 10.8 for x86_64h; 0.0 (no limit) for the others.

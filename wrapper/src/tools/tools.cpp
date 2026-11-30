@@ -497,4 +497,16 @@ const char *getFileName(const char *file) {
   return p ? p + 1 : file;
 }
 
+std::string makeAbsolutePath(const std::string &path) {
+  if (path.empty() || path[0] == PathDiv)
+    return path;
+
+  char cwd[PATH_MAX];
+
+  if (!getcwd(cwd, sizeof(cwd)))
+    return path;
+
+  return std::string(cwd) + PathDiv + path;
+}
+
 } // namespace tools

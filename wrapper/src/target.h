@@ -55,6 +55,9 @@ public:
     SDK_VERSION     // derived from the SDK version, e.g. 10.13.99
   };
 
+  // Where a value of the SDK comes from, as text for the debug output.
+  static const char *getValueSource(From from);
+
 private:
   // A value together with where it comes from. It is a T, so it is read
   // like one. Only Target::readSDKInfo() sets it, and always together
@@ -141,6 +144,11 @@ struct Target {
   // "macosx15.4").
   static SDKInfo readSDKInfo(const std::string &path, const char *from);
 
+  // The macOS version in the name of an SDK directory, for SDKs without
+  // SDKSettings.json: 15.4 for "/path/to/MacOSX15.4.sdk"; 0.0 if the name
+  // does not start with "MacOSX".
+  static OSVersion parseSDKVersionFromDirName(std::string sdkPath);
+
   // Determine the SDK in use, sdk. The first of sources that gives one wins
   // (see SDKSource), else the default SDK:
   // <execDir>/../SDK/MacOSX<version>.sdk, named after the macOS version that
@@ -200,6 +208,10 @@ struct Target {
   std::string gccLibDir(Arch arch) const;
   std::string gccLibstdcxxDir(Arch arch) const;
   void addGCCRuntimeLibs(Arch arch);
+
+  // The GCC runtime is linked statically, unless the user asks for the shared
+  // one.
+  static bool useStaticGCCRuntime();
 
   // Add arguments for the compiler, before the user's arguments.
   void addWrapperArg(const std::string &arg);
