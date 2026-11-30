@@ -986,8 +986,23 @@ bool Target::setup() {
   // Architectures, SDK, triple and compiler
   //
 
+  // GCC builds for one architecture: the last -arch, -m32 or -m64 counts.
+  if (isGCC() && !archs.empty()) {
+    triple.arch = archs.back();
+    archs.assign(1, triple.arch);
+  }
+
   if (archs.empty())
     addArch(triple.arch);
+
+  // -mmacosx-version-min wins over MACOSX_DEPLOYMENT_TARGET. The compiler
+  // must not see the variable, as it would read it itself.
+  if (char *p = getenv("MACOSX_DEPLOYMENT_TARGET")) {
+    if (!deploymentTarget.num())
+      deploymentTarget = parseOSVersion(p);
+
+    unsetenv("MACOSX_DEPLOYMENT_TARGET");
+  }
 
   if (!checkArchs())
     return false;

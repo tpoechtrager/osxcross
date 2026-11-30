@@ -111,11 +111,7 @@ bool arch(const ParsedOption &opt) {
     }
   }
 
-  if (opt.target.isClang())
-    opt.target.addArch(arch);
-  else
-    opt.target.triple.arch = arch;
-
+  opt.target.addArch(arch);
   return true;
 }
 
@@ -409,11 +405,6 @@ bool parse(int argc, char **argv, Target &target) {
                                : PassthroughGCCOptions);
 
   target.userArgs.reserve(expanded.argc);
-
-  if (char *p = getenv("MACOSX_DEPLOYMENT_TARGET")) {
-    target.deploymentTarget = parseOSVersion(p);
-    unsetenv("MACOSX_DEPLOYMENT_TARGET");
-  }
 
   for (int i = 1; i < expanded.argc; ++i) {
     char *arg = expanded.argv[i];
