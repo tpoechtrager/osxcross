@@ -344,15 +344,19 @@ struct Target {
   // the architecture from -arch, -m32 and -m64. programName is "gcc"; for a
   // name without a target, such as "xcrun", it is the whole name.
   AppleTriple triple;
+  // The triple of -target or --target=, which the wrapper does not pass on
+  // (see setup()); its arch is UNKNOWN_ARCH if there is none.
+  AppleTriple userTriple;
   std::vector<Arch> archs;    // -arch; if empty, setup() adds
-                              // triple.arch. GCC: setup() keeps the
-                              // last one.
+                              // triple.arch, or the one of userTriple.
+                              // GCC: setup() keeps the last one.
   int mArchBits;              // -m32: 32, -m64: 64, the last one counts;
                               // 0: neither. Without -arch, it changes
                               // triple.arch (see setup()).
-  OSVersion deploymentTarget; // -mmacosx-version-min= or
-                              // MACOSX_DEPLOYMENT_TARGET; 0: not set,
-                              // setup() sets the default
+  OSVersion deploymentTarget; // -mmacosx-version-min=; setup() adds the
+                              // version of userTriple and
+                              // MACOSX_DEPLOYMENT_TARGET and sets the
+                              // default. 0: not set
 
   //
   // SDK: the options of the compiler that can give it (see

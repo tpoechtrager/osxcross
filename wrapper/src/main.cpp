@@ -139,6 +139,36 @@ bool stdlib(const ParsedOption &opt) {
   return true;
 }
 
+// -target <triple> and --target=<triple>. The wrapper builds for macOS only,
+// so the triple must be one for macOS; anything else is an error. It is read
+// into Target::userTriple and left out: the wrapper passes its own triple
+// with the architecture and the version of it (see Target::setup()). Clang
+// would otherwise look for the linker under the name of the user's triple.
+// The last one counts, as with Clang. GCC does not know the options; for it,
+// they are an extension of OSXCross.
+bool targetTriple(const ParsedOption &opt) {
+  const std::string option =
+      std::string(opt.name) + (opt.name[1] == '-' ? "=" : " ") + opt.val;
+  AppleTriple triple;
+
+  if (!triple.parse(opt.val)) {
+    err << "'" << option << "': " << triple.errorMessage << err.endl();
+    return false;
+  }
+
+  if (!triple.programName.empty()) {
+    err << "'" << option << "': unexpected '" << triple.programName
+        << "' after the OS '" << triple.os << "'" << err.endl();
+    return false;
+  }
+
+  if (opt.target.isGCC())
+    warnExtension(opt.name[1] == '-' ? "'--target='" : "'-target'");
+
+  opt.target.userTriple = triple;
+  return true;
+}
+
 bool language(const ParsedOption &opt) {
   opt.target.language = opt.val;
   return true;
@@ -307,6 +337,9 @@ Parser options = {{
   {"--language", language, ValueMode::SEPARATE | ValueMode::EQUALS,
    ParseMode::FORWARD},
   {"-foc-use-gcc-libstdc++", useGCCLibstdcxx},
+  // The triple of the user (see Target::userTriple)
+  {"-target", targetTriple, ValueMode::SEPARATE},
+  {"--target", targetTriple, ValueMode::EQUALS},
   // for internal use only
   {"-foc-run-prog", runProg, ValueMode::EQUALS},
   {"-isystem", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,

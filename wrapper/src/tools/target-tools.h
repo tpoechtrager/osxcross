@@ -37,27 +37,37 @@ struct AppleTriple {
   // The triple of this build: the default architecture, vendor and Darwin
   // version that build.sh set.
   AppleTriple();
-  AppleTriple(Arch arch, const std::string &vendor, const std::string &os)
-      : arch(arch), vendor(vendor), os(os) {}
+  AppleTriple(Arch arch, const std::string &vendor, const std::string &os);
 
   // <arch>-<vendor>-<os> without the program name, such as
   // x86_64-apple-darwin24.4.
   std::string str() const;
 
   // Reads str as <arch>-apple-<os>[-<programName>]. False unless the
-  // architecture is known and os starts with darwin, macosx or macos; then
-  // only errorMessage changes. The names the wrapper is called as need both
-  // options: with allowOnlyDarwinAsOsName, os must start with darwin, and
-  // with requireProgramNameAfterOsName, a program name must follow.
+  // architecture is known and os starts with darwin, macosx or macos, with a
+  // valid version or none; then only errorMessage changes. The names the
+  // wrapper is called as need both options: with allowOnlyDarwinAsOsName, os
+  // must start with darwin, and with requireProgramNameAfterOsName, a
+  // program name must follow.
   bool parse(const char *str, bool allowOnlyDarwinAsOsName = false,
              bool requireProgramNameAfterOsName = false);
 
+  // The architecture, which -arch and -m32 or -m64 of GCC and -target of
+  // the user change after the program name.
   Arch arch;
-  std::string vendor; // "apple", the only one that is accepted
-  std::string os;     // "darwin24.4", "macosx12.3", "macos12"
   // The program whose name follows the triple: "clang++" in
   // x86_64-apple-darwin24.4-clang++ and o64-clang++, "xcrun" for xcrun.
   std::string programName;
+
+  // The following members are set only by the constructors and parse(),
+  // never directly, so that os and osVersion always agree.
+  std::string vendor; // "apple", the only one that is accepted
+  std::string os;     // "darwin24.4", "macosx12.3", "macos12"
+  // The version of os: 12.3 for macosx12.3; for darwin, the macOS version
+  // that belongs to it, 15.4 for darwin24.4. 0.0 if os has none, as in
+  // "macos".
+  OSVersion osVersion;
+
   // Why parse() returned false, for a message such as
   // "unknown architecture 'armv7'"; empty if it returned true.
   std::string errorMessage;

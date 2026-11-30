@@ -260,7 +260,6 @@ const std::vector<Parser::Option> PassthroughClangOptions = {
    ParseMode::FORWARD | ParseMode::DOUBLE_DASH},
   {"-stdlib++-isystem", nullptr, ValueMode::JOINED | ValueMode::SEPARATE,
    ParseMode::FORWARD},
-  {"-target", nullptr, ValueMode::SEPARATE, ParseMode::FORWARD},
   {"-umbrella", nullptr, ValueMode::SEPARATE, ParseMode::FORWARD},
   {"-validator-version", nullptr, ValueMode::SEPARATE, ParseMode::FORWARD},
   {"-vfsoverlay", nullptr, ValueMode::JOINED | ValueMode::SEPARATE,

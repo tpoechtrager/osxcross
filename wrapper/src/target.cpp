@@ -86,48 +86,6 @@ static OSVersion parseSDKVersionFromDirName(std::string sdkPath) {
   return parseOSVersion(sdkName + 6);
 }
 
-// The macOS version that belongs to a Darwin target, 15.4 for "darwin24.4".
-static OSVersion getMacOSVersion(const std::string &darwinTarget) {
-  // The Darwin version follows "darwin", for example "24.4" in "darwin24.4".
-  constexpr size_t darwinLen = constexprStrLen("darwin");
-  if (darwinTarget.size() <= darwinLen) return OSVersion();
-  const char *darwinVersion = darwinTarget.c_str() + darwinLen;
-
-  const OSVersion darwin = parseOSVersion(darwinVersion);
-  const int major = darwin.major;
-  const int minor = darwin.minor;
-
-  // Darwin 27 and later correspond directly to macOS 27 and later.
-  if (major >= 27)
-    return OSVersion(major, minor);
-
-  // Darwin 25 corresponds to macOS 26.
-  // Darwin 26 was skipped.
-  if (major >= 25)
-    return OSVersion(major + 1, minor);
-
-  // MacOS 11-15 (Darwin 20-24)
-  if (major >= 20) {
-    // Adjust for early versions where the minor version was offset by -1
-
-    // Darwin 23.0 => macOS 14.0
-    // Darwin 23.1 => macOS 14.1
-
-    // Darwin 22.1 => macOS 13.0
-    // Darwin 22.2 => macOS 13.1
-
-    // ...
-
-    // Darwin 22 and 22.0, as in a program name such as
-    // x86_64-apple-darwin22-clang, are macOS 13.0 as well.
-    return OSVersion(11 + (major - 20),
-                     major < 23 && minor > 0 ? minor - 1 : minor);
-  }
-
-  // MacOS 10 (Darwin 4 => 10.0, ..., Darwin 19 => 10.15)
-  return OSVersion(10, major - 4);
-}
-
 // Where a value of the SDK comes from, as text for the debug output.
 static const char *getSDKValueSource(SDKInfo::From from) {
   switch (from) {
@@ -185,7 +143,8 @@ static Arch applyArchBits(Arch arch, int bits) {
 }
 
 Target::Target()
-    : supportedArchs(getSupportedArchs(Compiler::CLANG)), mArchBits(),
+    : supportedArchs(getSupportedArchs(Compiler::CLANG)),
+      userTriple(Arch::UNKNOWN_ARCH, "", ""), mArchBits(),
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
       noStdincCXX(), noBuiltininc(), resourceDirGiven(),
@@ -361,7 +320,7 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
     // The SDK that's installed by build.sh. It is named after the macOS
     // version of the target; the 10.4 SDK is named MacOSX10.4u.sdk
     // (universal), the SDK for macOS 15.0 may also be named MacOSX15.sdk.
-    const OSVersion targetVersion = getMacOSVersion(triple.os);
+    const OSVersion &targetVersion = triple.osVersion;
     const std::string prefix = execDir + "/../SDK/MacOSX";
     const char *suffix = targetVersion <= OSVersion(10, 4) ? "u.sdk" : ".sdk";
 
@@ -1009,9 +968,14 @@ bool Target::setup() {
   // Architectures, SDK, triple and compiler
   //
 
+  const bool hasUserTriple = userTriple.arch != Arch::UNKNOWN_ARCH;
+
   if (archs.empty()) {
-    // Without -arch, -m32 and -m64 change the architecture of the triple,
-    // as with Clang and GCC.
+    // Without -arch, the triple of the user gives the architecture, and
+    // -m32 and -m64 change it, as with Clang and GCC.
+    if (hasUserTriple)
+      triple.arch = userTriple.arch;
+
     if (mArchBits) {
       const Arch arch = applyArchBits(triple.arch, mArchBits);
 
@@ -1050,14 +1014,34 @@ bool Target::setup() {
     archs.assign(1, arch);
   }
 
-  // -mmacosx-version-min wins over MACOSX_DEPLOYMENT_TARGET. The compiler
-  // must not see the variable, as it would read it itself.
+  // The deployment target, in the order of Clang. The version of a
+  // macos<version> or macosx<version> triple of the user wins, over
+  // -mmacosx-version-min with a warning. Then come -mmacosx-version-min,
+  // MACOSX_DEPLOYMENT_TARGET and the version of a darwin<version> triple.
+  // Without any of them, setup() takes the default of the build below;
+  // Clang would take 10.4 for a macos triple without a version.
+  const OSVersion &tripleVersion = userTriple.osVersion;
+  const bool darwinTriple = startsWith(userTriple.os, "darwin");
+
+  if (hasUserTriple && tripleVersion.num() && !darwinTriple) {
+    if (deploymentTarget.num() && deploymentTarget != tripleVersion)
+      warn << "overriding the deployment target "
+           << deploymentTarget.displayStr() << " with the version of the "
+           << "target triple '" << userTriple.str() << "'" << warn.endl();
+
+    deploymentTarget = tripleVersion;
+  }
+
+  // The compiler must not see the variable, as it would read it itself.
   if (char *p = getenv("MACOSX_DEPLOYMENT_TARGET")) {
     if (!deploymentTarget.num())
       deploymentTarget = parseOSVersion(p);
 
     unsetenv("MACOSX_DEPLOYMENT_TARGET");
   }
+
+  if (hasUserTriple && darwinTriple && !deploymentTarget.num())
+    deploymentTarget = tripleVersion;
 
   if (!checkArchs())
     return false;

@@ -7,6 +7,10 @@ All notable changes to OSXCross, newest first.
 ### Added
 
 - wrapper:
+  - The version in a target triple given with `-target` or `--target=`, as in  
+    `x86_64-apple-macosx13`, sets the deployment target, in the same order as Clang. A triple for  
+    another OS, such as `arm64-apple-ios17`, is an error. GCC accepts `-target` as well, as an  
+    extension of OSXCross that prints a warning.
   - `-stdlib=gcc-libstdc++` selects the libstdc++ of `./build_gcc.sh`, like `clang++-gstdc++` and  
     `-foc-use-gcc-libstdc++`. It is an extension of OSXCross and prints a warning.
 
@@ -30,6 +34,10 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - A compile with a target triple, as in `oa64-clang --target=x86_64-apple-macosx13 -c foo.c`, now  
+    builds for the architecture of the triple and links with the linker of OSXCross. Previously, it  
+    built for the architecture of the program name, arm64 here, and Clang took the `ld` of the  
+    system.
   - `-m64` now keeps arm64 and arm64e, as with Clang: `oa64-clang -m64` compiles for arm64, not for  
     x86_64 (#443). `-m32` with arm64 is an error, since macOS has no 32-bit ARM. With `-arch`,  
     `-m32` and `-m64` have no effect, as with Clang and GCC; GCC warns about a conflict such as  

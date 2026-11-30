@@ -27,9 +27,66 @@
 
 namespace targettools {
 
+// The version of the OS of a triple: 12.3 for macosx12.3 and macos12.3; for
+// darwin, the macOS version that belongs to it, 15.4 for darwin24.4. 0.0 if
+// there is none, as in "macos", or if it is no macOS version, as in
+// "darwin3".
+static OSVersion getOSVersion(const std::string &os) {
+  if (startsWith(os, "macosx"))
+    return parseOSVersion(os.c_str() + strlen("macosx"));
+
+  if (startsWith(os, "macos"))
+    return parseOSVersion(os.c_str() + strlen("macos"));
+
+  if (!startsWith(os, "darwin"))
+    return OSVersion();
+
+  const OSVersion darwin = parseOSVersion(os.c_str() + strlen("darwin"));
+  const int major = darwin.major;
+  const int minor = darwin.minor;
+
+  // Darwin 27 and later correspond directly to macOS 27 and later.
+  if (major >= 27)
+    return OSVersion(major, minor);
+
+  // Darwin 25 corresponds to macOS 26.
+  // Darwin 26 was skipped.
+  if (major >= 25)
+    return OSVersion(major + 1, minor);
+
+  // MacOS 11-15 (Darwin 20-24)
+  if (major >= 20) {
+    // Adjust for early versions where the minor version was offset by -1
+
+    // Darwin 23.0 => macOS 14.0
+    // Darwin 23.1 => macOS 14.1
+
+    // Darwin 22.1 => macOS 13.0
+    // Darwin 22.2 => macOS 13.1
+
+    // ...
+
+    // Darwin 22 and 22.0, as in a program name such as
+    // x86_64-apple-darwin22-clang, are macOS 13.0 as well.
+    return OSVersion(11 + (major - 20),
+                     major < 23 && minor > 0 ? minor - 1 : minor);
+  }
+
+  // MacOS 10 (Darwin 4 => 10.0, ..., Darwin 19 => 10.15). Darwin 0 to 3
+  // and a missing version are no macOS version.
+  if (major < 4)
+    return OSVersion();
+
+  return OSVersion(10, major - 4);
+}
+
 AppleTriple::AppleTriple()
-    : arch(target::getDefaultArch(Compiler::CLANG)),
-      vendor(target::getDefaultVendor()), os(target::getDefaultTarget()) {}
+    : AppleTriple(target::getDefaultArch(Compiler::CLANG),
+                  target::getDefaultVendor(), target::getDefaultTarget()) {}
+
+AppleTriple::AppleTriple(Arch arch, const std::string &vendor,
+                         const std::string &os)
+    : arch(arch), vendor(vendor), os(os), osVersion(getOSVersion(os)) {}
 
 std::string AppleTriple::str() const {
   return std::string(getArchName(arch)) + "-" + vendor + "-" + os;
@@ -88,10 +145,12 @@ bool AppleTriple::parse(const char *str, bool allowOnlyDarwinAsOsName,
     return fail("unknown OS '" + osPart +
                 "', expected 'darwin', 'macosx' or 'macos'");
 
-  // The version may be left out, but what follows the name must be one.
+  // The version may be left out, but what follows the name must be one,
+  // and for darwin, one of macOS.
   const char *versionStr = osPart.c_str() + strlen(osName);
 
-  if (*versionStr && !parseOSVersion(versionStr, /*strict=*/true).num())
+  if (*versionStr && (!parseOSVersion(versionStr, /*strict=*/true).num() ||
+                      !getOSVersion(osPart).num()))
     return fail("invalid version '" + std::string(versionStr) +
                 "' in OS '" + osPart + "'");
 
