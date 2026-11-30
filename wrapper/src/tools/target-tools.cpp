@@ -27,16 +27,26 @@
 
 namespace targettools {
 
+//
+// macOS names and versions
+//
+
+OSVersion parseMacOSName(const std::string &os) {
+  for (const char *name : {"macosx", "macos"}) {
+    if (startsWith(os, name))
+      return parseOSVersion(os.c_str() + strlen(name), /*strict=*/true);
+  }
+
+  return OSVersion();
+}
+
 // The version of the OS of a triple: 12.3 for macosx12.3 and macos12.3; for
 // darwin, the macOS version that belongs to it, 15.4 for darwin24.4. 0.0 if
 // there is none, as in "macos", or if it is no macOS version, as in
 // "darwin3".
 static OSVersion getOSVersion(const std::string &os) {
-  if (startsWith(os, "macosx"))
-    return parseOSVersion(os.c_str() + strlen("macosx"));
-
   if (startsWith(os, "macos"))
-    return parseOSVersion(os.c_str() + strlen("macos"));
+    return parseMacOSName(os);
 
   if (!startsWith(os, "darwin"))
     return OSVersion();
@@ -80,17 +90,9 @@ static OSVersion getOSVersion(const std::string &os) {
   return OSVersion(10, major - 4);
 }
 
-AppleTriple::AppleTriple()
-    : AppleTriple(target::getDefaultArch(Compiler::CLANG),
-                  target::getDefaultVendor(), target::getDefaultTarget()) {}
-
-AppleTriple::AppleTriple(Arch arch, const std::string &vendor,
-                         const std::string &os)
-    : arch(arch), vendor(vendor), os(os), osVersion(getOSVersion(os)) {}
-
-std::string AppleTriple::str() const {
-  return std::string(getArchName(arch)) + "-" + vendor + "-" + os;
-}
+//
+// The GCC installation of ./build_gcc.sh
+//
 
 Arch getGCCInstallArch(Arch arch) {
   switch (arch) {
@@ -102,6 +104,22 @@ Arch getGCCInstallArch(Arch arch) {
   default:
     return Arch::UNKNOWN_ARCH;
   }
+}
+
+//
+// AppleTriple
+//
+
+AppleTriple::AppleTriple()
+    : AppleTriple(target::getDefaultArch(Compiler::CLANG),
+                  target::getDefaultVendor(), target::getDefaultTarget()) {}
+
+AppleTriple::AppleTriple(Arch arch, const std::string &vendor,
+                         const std::string &os)
+    : arch(arch), vendor(vendor), os(os), osVersion(getOSVersion(os)) {}
+
+std::string AppleTriple::str() const {
+  return std::string(getArchName(arch)) + "-" + vendor + "-" + os;
 }
 
 bool AppleTriple::parse(const char *str, bool allowOnlyDarwinAsOsName,

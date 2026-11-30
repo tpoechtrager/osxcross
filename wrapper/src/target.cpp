@@ -1014,14 +1014,39 @@ bool Target::setup() {
     archs.assign(1, arch);
   }
 
-  // The deployment target, in the order of Clang. The version of a
-  // macos<version> or macosx<version> triple of the user wins, over
+  // The deployment target, in the order of Clang. -mtargetos= comes first.
+  // Then the version of a macos<version> or macosx<version> triple of the
+  // user wins, over
   // -mmacosx-version-min with a warning. Then come -mmacosx-version-min,
   // MACOSX_DEPLOYMENT_TARGET and the version of a darwin<version> triple.
   // Without any of them, setup() takes the default of the build below;
   // Clang would take 10.4 for a macos triple without a version.
   const OSVersion &tripleVersion = userTriple.osVersion;
   const bool darwinTriple = startsWith(userTriple.os, "darwin");
+
+  // -mtargetos= cannot be combined with -mmacosx-version-min or with a macos
+  // or macosx triple, as with Clang. It wins over
+  // MACOSX_DEPLOYMENT_TARGET and the version of a darwin triple.
+  // deploymentTarget can only come from the option here, as
+  // MACOSX_DEPLOYMENT_TARGET is read below.
+  if (!targetOS.empty()) {
+    const std::string option = "'-mtargetos=" + targetOS + "'";
+
+    if (deploymentTarget.num()) {
+      err << "cannot specify '-mmacos-version-min="
+          << deploymentTarget.displayStr() << "' along with " << option
+          << err.endl();
+      return false;
+    }
+
+    if (hasUserTriple && !darwinTriple) {
+      err << "cannot specify " << option << " along with '-target'"
+          << err.endl();
+      return false;
+    }
+
+    deploymentTarget = parseMacOSName(targetOS);
+  }
 
   if (hasUserTriple && tripleVersion.num() && !darwinTriple) {
     if (deploymentTarget.num() && deploymentTarget != tripleVersion)

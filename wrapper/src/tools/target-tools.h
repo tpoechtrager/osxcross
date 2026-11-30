@@ -31,6 +31,27 @@ namespace targettools {
 
 using namespace tools;
 
+//
+// macOS names and versions
+//
+
+// The version of a macOS name with a version: 13.2 for "macosx13.2", 13.0 for
+// "macos13". 0.0 for anything else, such as "macos", "ios16" or "darwin22".
+OSVersion parseMacOSName(const std::string &os);
+
+//
+// The GCC installation of ./build_gcc.sh
+//
+
+// The architecture in the names of the GCC installation of ./build_gcc.sh
+// for code of arch: aarch64 for arm64, x86_64 for x86_64 and i386 (a multilib
+// of it). UNKNOWN_ARCH if GCC has none for arch, as for arm64e.
+Arch getGCCInstallArch(Arch arch);
+
+//
+// AppleTriple
+//
+
 // A target triple for macOS, such as x86_64-apple-darwin24.4, and what follows
 // it in a program name.
 struct AppleTriple {
@@ -72,11 +93,6 @@ struct AppleTriple {
   // "unknown architecture 'armv7'"; empty if it returned true.
   std::string errorMessage;
 };
-
-// The architecture in the names of the GCC installation of ./build_gcc.sh
-// for code of arch: aarch64 for arm64, x86_64 for x86_64 and i386 (a multilib
-// of it). UNKNOWN_ARCH if GCC has none for arch, as for arm64e.
-Arch getGCCInstallArch(Arch arch);
 
 } // namespace targettools
 

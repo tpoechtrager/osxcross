@@ -169,6 +169,34 @@ bool targetTriple(const ParsedOption &opt) {
   return true;
 }
 
+// -mtargetos=<os><version>, a newer form of -mmacosx-version-min that also
+// names the OS. The wrapper builds for macOS only, so only macos<version> and
+// macosx<version> are accepted; setup() takes the version. The last one
+// counts, as with Clang.
+bool targetOS(const ParsedOption &opt) {
+  if (!parseMacOSName(opt.val).num()) {
+    err << "'-mtargetos=" << opt.val << "': expected 'macos<version>' or "
+        << "'macosx<version>'" << err.endl();
+    return false;
+  }
+
+  if (opt.target.isGCC())
+    warnExtension("'-mtargetos='");
+
+  opt.target.targetOS = opt.val;
+  return true;
+}
+
+// -darwin-target-variant and -darwin-target-variant-triple add a Mac
+// Catalyst variant, which the wrapper does not support. They are left out
+// with a warning; Clang would ignore them with the Darwin triple of the
+// wrapper anyway.
+bool ignoreTargetVariant(const ParsedOption &opt) {
+  warn << "ignoring '" << opt.name << " " << opt.val
+       << "': Mac Catalyst is not supported" << warn.endl();
+  return true;
+}
+
 bool language(const ParsedOption &opt) {
   opt.target.language = opt.val;
   return true;
@@ -326,6 +354,7 @@ bool checkIncludePath(const ParsedOption &opt) {
 Parser options = {{
   {"-mmacos-version-min", versionMin, ValueMode::EQUALS},
   {"-mmacosx-version-min", versionMin, ValueMode::EQUALS},
+  {"-mtargetos", targetOS, ValueMode::EQUALS},
   {"-stdlib", stdlib, ValueMode::EQUALS},
   {"--stdlib", stdlib, ValueMode::SEPARATE | ValueMode::EQUALS},
   {"-arch", arch, ValueMode::SEPARATE},
@@ -337,6 +366,9 @@ Parser options = {{
   {"--language", language, ValueMode::SEPARATE | ValueMode::EQUALS,
    ParseMode::FORWARD},
   {"-foc-use-gcc-libstdc++", useGCCLibstdcxx},
+  // Mac Catalyst ("zippered" binaries)
+  {"-darwin-target-variant", ignoreTargetVariant, ValueMode::SEPARATE},
+  {"-darwin-target-variant-triple", ignoreTargetVariant, ValueMode::SEPARATE},
   // The triple of the user (see Target::userTriple)
   {"-target", targetTriple, ValueMode::SEPARATE},
   {"--target", targetTriple, ValueMode::EQUALS},

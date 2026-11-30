@@ -7,6 +7,10 @@ All notable changes to OSXCross, newest first.
 ### Added
 
 - wrapper:
+  - `-mtargetos=macos<version>` and `-mtargetos=macosx<version>` set the deployment target, as with  
+    Clang: they cannot be combined with `-mmacosx-version-min` or a `-target` for `macos`, and they  
+    win over `MACOSX_DEPLOYMENT_TARGET`. Previously, every compile with `-mtargetos=` failed. With  
+    GCC, the option is an extension of OSXCross and prints a warning.
   - The version in a target triple given with `-target` or `--target=`, as in  
     `x86_64-apple-macosx13`, sets the deployment target, in the same order as Clang. A triple for  
     another OS, such as `arm64-apple-ios17`, is an error. GCC accepts `-target` as well, as an  
@@ -17,6 +21,8 @@ All notable changes to OSXCross, newest first.
 ### Changed
 
 - wrapper:
+  - `-darwin-target-variant` and `-darwin-target-variant-triple` (Mac Catalyst) are now ignored with  
+    a warning, since Mac Catalyst is not supported.
   - GCC with several `-arch` options still compiles for the last one only, but now says so: "gcc can  
     compile for one architecture only: using the last '-arch arm64'".
   - `-stdlib=` and `-foc-use-gcc-libstdc++` now win over the C++ library in the program name, as in  

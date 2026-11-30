@@ -347,6 +347,9 @@ struct Target {
   // The triple of -target or --target=, which the wrapper does not pass on
   // (see setup()); its arch is UNKNOWN_ARCH if there is none.
   AppleTriple userTriple;
+  // The value of -mtargetos=, such as "macos13"; empty if there is none.
+  // setup() takes its version as the deployment target.
+  std::string targetOS;
   std::vector<Arch> archs;    // -arch; if empty, setup() adds
                               // triple.arch, or the one of userTriple.
                               // GCC: setup() keeps the last one.
