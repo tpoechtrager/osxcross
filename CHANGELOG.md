@@ -40,6 +40,9 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - `-arch i486`, `-arch i586` and `-arch i686` work again and are treated as `i386`, with a warning  
+    such as "'-arch': 'i686' != 'i386'". The same goes for these names in `-target` and in program  
+    names. Previously, they were rejected as not supported.
   - A compile with a target triple, as in `oa64-clang --target=x86_64-apple-macosx13 -c foo.c`, now  
     builds for the architecture of the triple and links with the linker of OSXCross. Previously, it  
     built for the architecture of the program name, arm64 here, and Clang took the `ld` of the  

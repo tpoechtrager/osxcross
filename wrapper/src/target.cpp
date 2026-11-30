@@ -1375,9 +1375,6 @@ bool Target::setup() {
   for (auto arch : archs) {
     switch (arch) {
     case Arch::I386:
-    case Arch::I486:
-    case Arch::I586:
-    case Arch::I686:
     case Arch::ARM64:
     case Arch::ARM64E:
     case Arch::X86_64:

@@ -189,45 +189,17 @@ enum Arch {
   AARCH64,
   ARM64E,
   I386,
-  I486,
-  I586,
-  I686,
   X86_64,
   X86_64H, // Haswell
   UNKNOWN_ARCH
 };
 
-constexpr const char *ArchNames[] = {
-  "arm64",
-  "aarch64",
-  "arm64e",
-  "i386",
-  "i486",
-  "i586",
-  "i686",
-  "x86_64",
-  "x86_64h",
-  "unknown"
-};
+// The name of arch, such as "x86_64"; "unknown" for UNKNOWN_ARCH.
+const char *getArchName(Arch arch);
 
-constexpr const char *getArchName(Arch arch) {
-  return ArchNames[arch];
-}
-
-inline Arch parseArch(const char *arch) {
-  if (!strcmp(arch, "aarch64")) // treat aarch64 as arm64
-    return Arch::ARM64;
-
-  size_t i = 0;
-  for (auto archName : ArchNames) {
-    if (!strcmp(arch, archName)) {
-      return static_cast<Arch>(i);
-    }
-    ++i;
-  }
-
-  return Arch::UNKNOWN_ARCH;
-}
+// The architecture of a name such as "x86_64"; UNKNOWN_ARCH if there is none.
+// "aarch64" is arm64, and "i486", "i586" and "i686" are i386.
+Arch parseArch(const char *arch);
 
 // The architecture that -m32 (bits 32) or -m64 (bits 64) makes of arch, as
 // with Clang and GCC: i386 and x86_64 change into each other, and x86_64h

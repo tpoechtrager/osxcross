@@ -96,12 +96,49 @@ ClangVersion parseClangVersionFromDirName(const char *name) {
 // Architectures
 //
 
+namespace {
+
+// The names of the architectures, in the order of Arch.
+const char *const ArchNames[] = {
+  "arm64",
+  "aarch64",
+  "arm64e",
+  "i386",
+  "x86_64",
+  "x86_64h",
+  "unknown"
+};
+
+} // unnamed namespace
+
+const char *getArchName(Arch arch) {
+  return ArchNames[arch];
+}
+
+Arch parseArch(const char *arch) {
+  if (!strcmp(arch, "aarch64")) // treat aarch64 as arm64
+    return Arch::ARM64;
+
+  // Clang takes these names for i386 too, but no linker knows them.
+  for (const char *name : {"i486", "i586", "i686"}) {
+    if (!strcmp(arch, name))
+      return Arch::I386;
+  }
+
+  size_t i = 0;
+  for (auto archName : ArchNames) {
+    if (!strcmp(arch, archName)) {
+      return static_cast<Arch>(i);
+    }
+    ++i;
+  }
+
+  return Arch::UNKNOWN_ARCH;
+}
+
 Arch applyArchBits(Arch arch, int bits) {
   switch (arch) {
   case Arch::I386:
-  case Arch::I486:
-  case Arch::I586:
-  case Arch::I686:
     return bits == 64 ? Arch::X86_64 : arch;
   case Arch::X86_64:
   case Arch::X86_64H:
