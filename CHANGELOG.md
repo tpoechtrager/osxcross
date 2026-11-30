@@ -28,6 +28,10 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - A program name that is no target, such as `mips-apple-darwin24.4-clang`, now gives an error that  
+    says why, such as "unknown architecture 'mips'", instead of only "while detecting target". The  
+    aliases such as `o64` and `oa64` now also work with `cc`, `c++` and the programs of the wrapper,  
+    as in `o64-cc` and `oa64-xcrun`.
   - With Clang 14 or later, Clang again reports unused options of the user with `clang++-libc++`,  
     `clang++-gstdc++` and `OSXCROSS_MP_INC=1`, so `-Werror` with an unused option, such as  
     `-Wl,-dead_strip` with `-c`, fails as it does without the wrapper. With the `llvm` flavor,  

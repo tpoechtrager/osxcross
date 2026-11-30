@@ -37,8 +37,6 @@ namespace program {
 namespace host {
 
 int man(int argc, char **argv, Target &target) {
-  bool isStandaloneOSXCrossMan = !endsWith(argv[0], "-osxcross-man");
-
   if (!target.determineSDK(target.compilerSDKSources()))
     return 1;
 
@@ -58,6 +56,12 @@ int man(int argc, char **argv, Target &target) {
     return 1;
   }
 
+  // GCC names its manual pages after the triple of its installation, such as
+  // x86_64-apple-darwin24.4-gcc.1. They are the same for every architecture,
+  // so those of the default architecture of GCC are taken.
+  AppleTriple gccTriple;
+  gccTriple.arch = getGCCInstallArch(getDefaultArch(Compiler::GCC));
+
   std::vector<std::string> args;
   args.push_back("man");
 
@@ -71,17 +75,7 @@ int man(int argc, char **argv, Target &target) {
 
     for (const char *mp : gccManPages) {
       if (arg == mp) {
-        std::string triple;
-        if (isStandaloneOSXCrossMan) {
-          // osxcross-man -> use default GCC architecture for triple
-          target.buildDefaultTriple(triple, /* GCC */ true,
-                                    /* useAarch64InsteadOfArm64 */ true);
-        } else {
-          // <triple>-osxcross-man -> use the triple architecture for triple
-          target.setTriple(/* useAarch64InsteadOfArm64 */ true);
-          triple = target.getTriple();
-        }
-        arg = triple + "-" + arg;
+        arg = gccTriple.str() + "-" + arg;
         break;
       }
     }

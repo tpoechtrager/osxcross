@@ -42,9 +42,9 @@
 
 namespace target {
 
-std::vector<Arch> getSupportedArchs(bool gcc) {
+std::vector<Arch> getSupportedArchs(Compiler compiler) {
   std::vector<Arch> result;
-  std::istringstream iss(getSupportedArchsString(gcc));
+  std::istringstream iss(getSupportedArchsString(compiler));
   std::string token;
 
   while (iss >> token)
@@ -53,8 +53,8 @@ std::vector<Arch> getSupportedArchs(bool gcc) {
   return result;
 }
 
-Arch getDefaultArch(bool gcc) {
-  std::istringstream iss(getSupportedArchsString(gcc));
+Arch getDefaultArch(Compiler compiler) {
+  std::istringstream iss(getSupportedArchsString(compiler));
   std::string first;
   iss >> first;
   return parseArch(first.c_str());
@@ -162,8 +162,7 @@ static std::string makeAbsolutePath(const std::string &path) {
 }
 
 Target::Target()
-    : vendor(getDefaultVendor()), supportedArchs(getSupportedArchs()),
-      targetOS(getDefaultTarget()), primaryArch(getDefaultArch()),
+    : supportedArchs(getSupportedArchs(Compiler::CLANG)),
       compiler(getDefaultCompilerIdentifier()),
       compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
       noStdincCXX(), noBuiltininc(), resourceDirGiven(),
@@ -339,7 +338,7 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
     // The SDK that's installed by build.sh. It is named after the macOS
     // version of the target; the 10.4 SDK is named MacOSX10.4u.sdk
     // (universal), the SDK for macOS 15.0 may also be named MacOSX15.sdk.
-    const OSVersion targetVersion = getMacOSVersion(targetOS);
+    const OSVersion targetVersion = getMacOSVersion(triple.os);
     const std::string prefix = execDir + "/../SDK/MacOSX";
     const char *suffix = targetVersion <= OSVersion(10, 4) ? "u.sdk" : ".sdk";
 
@@ -361,7 +360,8 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
   //
 
   if (getDebugLevel() >= 2) {
-    dbg << (toolName.empty() ? "" : toolName + ": ") << "SDK " << sdk.path
+    dbg << (triple.programName.empty() ? "" : triple.programName + ": ")
+        << "SDK " << sdk.path
         << " (from " << sdk.from << ")" << dbg.endl();
 
     // The SDK has the file, but the version does not come from it.
@@ -580,31 +580,19 @@ bool Target::isKnownCompiler() const {
 }
 
 
-const std::string &Target::buildDefaultTriple(std::string &triple,
-  bool gcc, bool useAarch64InsteadOfArm64) const {
-  triple = makeTriple(getDefaultArch(gcc), getDefaultVendor(),
-                      getDefaultTarget(), useAarch64InsteadOfArm64);
-  return triple;
-}
-
 std::string Target::buildToolPath(const std::string &tool) const {
   return buildToolPath(triple, tool);
 }
 
-std::string Target::buildToolPath(const std::string &toolTriple,
+std::string Target::buildToolPath(const AppleTriple &toolTriple,
                                   const std::string &tool) const {
-  std::string path = execDir;
-  path += PathDiv;
-  path += toolTriple;
-  path += "-";
-  path += tool;
-  return path;
+  return execDir + PathDiv + toolTriple.str() + "-" + tool;
 }
 
 void Target::setCompilerPath() {
   if (isGCC()) {
     compilerPath = buildToolPath("base-" + compilerName);
-    compilerArgv0 = getTriple() + "-" + compilerName;
+    compilerArgv0 = triple.str() + "-" + compilerName;
   } else {
     if (!compilerPath.empty()) {
       compilerPath += "/";
@@ -887,30 +875,21 @@ std::string Target::gccInstallDir() const {
 // aarch64-apple-darwin27. The highest installed version wins. Returns false
 // if there is none for arch.
 bool Target::findGCCInstallation(Arch arch) {
-  Arch gccInstallArch;
+  const Arch gccInstallArch = getGCCInstallArch(arch);
 
-  switch (arch) {
-  case Arch::ARM64:
-    gccInstallArch = Arch::AARCH64;
-    break;
-  case Arch::I386:
-  case Arch::X86_64:
-    // i386 is a multilib of the x86_64 GCC installation.
-    gccInstallArch = Arch::X86_64;
-    break;
-  default:
+  if (gccInstallArch == Arch::UNKNOWN_ARCH)
     return false;
-  }
 
-  const std::string installTriple =
-      makeTriple(gccInstallArch, vendor, targetOS);
+  const AppleTriple installTriple(gccInstallArch, triple.vendor, triple.os);
 
   // The directory name is kept as it is, since it cannot be rebuilt from
   // the version: "16" and "16.0.0" are the same version.
   std::vector<std::pair<GCCVersion, std::string>> v;
 
-  for (const std::string &entry :
-       listFiles(gccInstallDir() + "/" + installTriple + "/include/c++")) {
+  const std::string headerDir =
+      gccInstallDir() + "/" + installTriple.str() + "/include/c++";
+
+  for (const std::string &entry : listFiles(headerDir)) {
     if (entry[0] != '.')
       v.push_back(std::make_pair(parseGCCVersion(entry.c_str()), entry));
   }
@@ -928,14 +907,14 @@ bool Target::findGCCInstallation(Arch arch) {
 // findGCCInstallation(). The i386 libraries are a multilib of the x86_64 GCC
 // installation.
 std::string Target::gccLibDir(Arch arch) const {
-  return gccInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
+  return gccInstallDir() + "/lib/gcc/" + gccTriple.str() + "/" + gccVersionDir +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
 // The directory of libstdc++ and libsupc++ of the GCC found by
 // findGCCInstallation().
 std::string Target::gccLibstdcxxDir(Arch arch) const {
-  return gccInstallDir() + "/" + gccTriple + "/lib" +
+  return gccInstallDir() + "/" + gccTriple.str() + "/lib" +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
@@ -948,7 +927,7 @@ std::string Target::gccLibstdcxxDir(Arch arch) const {
 // The i386 libraries are a multilib of the x86_64 GCC installation.
 void Target::addGCCRuntimeLibs(Arch arch) {
   assert(stdlib == Stdlib::GCC_LIBSTDCXX);
-  assert(!gccTriple.empty());
+  assert(!gccVersionDir.empty()); // findGCCInstallation() succeeded
 
   const std::string libgccDir = gccLibDir(arch);
   const std::string libstdcxxDir = gccLibstdcxxDir(arch);
@@ -1002,30 +981,13 @@ void Target::addGCCRuntimeLibs(Arch arch) {
   addMaybeUnusedWrapperArgs(args);
 }
 
-std::string makeTriple(Arch arch, const char *vendor, const std::string &target,
-                       bool useAarch64InsteadOfArm64) {
-  if (arch == Arch::ARM64 && useAarch64InsteadOfArm64)
-    arch = Arch::AARCH64;
-
-  std::string triple = getArchName(arch);
-  triple += "-";
-  triple += vendor;
-  triple += "-";
-  triple += target;
-  return triple;
-}
-
-void Target::setTriple(bool useAarch64InsteadOfArm64) {
-  triple = makeTriple(primaryArch, vendor, targetOS, useAarch64InsteadOfArm64);
-}
-
 bool Target::setup() {
   //
   // Architectures, SDK, triple and compiler
   //
 
   if (archs.empty())
-    addArch(primaryArch);
+    addArch(triple.arch);
 
   if (!checkArchs())
     return false;
@@ -1046,7 +1008,6 @@ bool Target::setup() {
     return false;
   }
 
-  setTriple();
   setCompilerPath();
 
   // SDK versions the architectures need: i386 requires the 10.13 SDK or an
@@ -1191,9 +1152,9 @@ bool Target::setup() {
         return false;
       }
 
-      cxxHeaderPath = gccInstallDir() + "/" + gccTriple + "/include/c++/" +
-                      gccVersionDir;
-      cxxHeaderSubDirs.push_back(gccTriple);
+      cxxHeaderPath = gccInstallDir() + "/" + gccTriple.str() +
+                      "/include/c++/" + gccVersionDir;
+      cxxHeaderSubDirs.push_back(gccTriple.str());
     } else {
       // Use SDK libs
       if (sdk.version <= OSVersion(10, 5))
@@ -1234,7 +1195,7 @@ bool Target::setup() {
   std::string clangIntrinsicPath;
 
   if (isClang()) {
-    addWrapperArgs({"-target", getTriple()});
+    addWrapperArgs({"-target", triple.str()});
 
     const char *linkerVersion = getLinkerVersion();
 
@@ -1294,9 +1255,9 @@ bool Target::setup() {
       addWrapperArg("-nostdinc++");
 
       // GCC is always the one installed by ./build_gcc.sh.
-      if (!findGCCInstallation(primaryArch)) {
+      if (!findGCCInstallation(triple.arch)) {
         err << "the GCC of ./build_gcc.sh is not installed for '"
-            << getArchName(primaryArch) << "'" << err.endl();
+            << getArchName(triple.arch) << "'" << err.endl();
         return false;
       }
 
@@ -1322,7 +1283,7 @@ bool Target::setup() {
         // 12, the helper of emulated TLS is in libemutls_w; before, it was in
         // libgcc_eh, which also has an unwinder and is left out with libc++.
         if (!noStdlibXX) {
-          if (fileExists(gccLibDir(primaryArch) + "/libemutls_w.a"))
+          if (fileExists(gccLibDir(triple.arch) + "/libemutls_w.a"))
             addWrapperArg("-lemutls_w");
 
           addWrapperArg("-lgcc");

@@ -114,7 +114,7 @@ bool arch(const ParsedOption &opt) {
   if (opt.target.isClang())
     opt.target.addArch(arch);
   else
-    opt.target.primaryArch = arch;
+    opt.target.triple.arch = arch;
 
   return true;
 }
@@ -482,26 +482,32 @@ bool parse(int argc, char **argv, Target &target) {
 
 } // namespace commandopts
 
-void detectCXXLib(Target &target) {
-  if (target.compilerName.size() <= 7)
-    return;
+// Splits the C++ library off the compiler name: clang++-libc++ becomes
+// clang++ with libc++, -stdc++ selects libstdc++ and -gstdc++ the libstdc++
+// of ./build_gcc.sh. -stdlib= and -foc-use-gcc-libstdc++ win over the name.
+void splitCXXStdlibFromCompilerName(Target &target) {
+  static const struct {
+    const char *ending;
+    Stdlib stdlib;
+  } Endings[] = {
+    {"-libc++", Stdlib::LIBCXX},
+    {"-stdc++", Stdlib::LIBSTDCXX},
+    {"-gstdc++", Stdlib::GCC_LIBSTDCXX}
+  };
 
-  Stdlib stdlib = Stdlib::UNSET;
+  std::string &name = target.compilerName;
 
-  if (endsWith(target.compilerName, "-stdc++")) {
-    stdlib = Stdlib::LIBSTDCXX;
-    target.compilerName.resize(target.compilerName.size() - 7);
-  } else if (endsWith(target.compilerName, "-gstdc++")) {
-    stdlib = Stdlib::GCC_LIBSTDCXX;
-    target.compilerName.resize(target.compilerName.size() - 8);
-  } else if (endsWith(target.compilerName, "-libc++")) {
-    stdlib = Stdlib::LIBCXX;
-    target.compilerName.resize(target.compilerName.size() - 7);
+  for (const auto &e : Endings) {
+    if (name.size() > strlen(e.ending) && endsWith(name, e.ending)) {
+      // The ending is no part of the compiler: clang++-libc++ runs clang++.
+      name.resize(name.size() - strlen(e.ending));
+
+      if (target.stdlib == Stdlib::UNSET)
+        target.stdlib = e.stdlib;
+
+      return;
+    }
   }
-
-  // -stdlib= and -foc-use-gcc-libstdc++ win over the name of the program.
-  if (target.stdlib == Stdlib::UNSET)
-    target.stdlib = stdlib;
 }
 
 //
@@ -509,116 +515,85 @@ void detectCXXLib(Target &target) {
 //  detect target and setup invocation command
 //
 
-// The tool name without the target: "gcc" for "x86_64-apple-darwin20.1-gcc"
-// and "o64-gcc"; names without a target, such as "xcrun", stay as they are.
-static const char *getToolName(const char *cmd) {
-  if (const char *darwin = strstr(cmd, "-apple-darwin")) {
-    const char *dash = strchr(darwin + strlen("-apple-darwin"), '-');
-    return dash ? dash + 1 : cmd;
+// Sets target.triple from the name the wrapper was called as, if it has a
+// target: an alias such as o64-clang gives the architecture, a triple such as
+// x86_64-apple-darwin24.4-clang all of it. The program name is what follows,
+// "clang"; it is empty for an alias alone, such as "o64".
+static bool readTargetFromCalledName(const char *calledName,
+                                      Target &target) {
+  // The alias ends with '-' or the name.
+  static const struct {
+    const char *name;
+    Arch arch;
+  } ArchAliases[] = {
+    {"o32", Arch::I386},     {"o64", Arch::X86_64}, {"o64h", Arch::X86_64H},
+    {"oa64", Arch::ARM64},   {"oa64e", Arch::ARM64E}
+  };
+
+  for (const auto &archAlias : ArchAliases) {
+    const size_t len = strlen(archAlias.name);
+    const char *end = calledName + len;
+
+    if (!strncmp(calledName, archAlias.name, len) && (!*end || *end == '-')) {
+      target.triple.arch = archAlias.arch;
+      target.triple.programName = *end ? end + 1 : "";
+      return true;
+    }
   }
 
-  constexpr const char *aliases[] = {"o32-", "o64-", "o64h-", "oa64-",
-                                     "oa64e-"};
-
-  for (const char *alias : aliases) {
-    if (!strncmp(cmd, alias, strlen(alias)))
-      return cmd + strlen(alias);
+  if (!target.triple.parse(calledName, /*allowOnlyDarwinAsOsName=*/true,
+                           /*requireProgramNameAfterOsName=*/true)) {
+    err << "cannot detect the target from '" << calledName
+        << "': " << target.triple.errorMessage << err.endl();
+    return false;
   }
 
-  return cmd;
+  return true;
 }
 
+// Sets up the target from the name the wrapper was called as and from the
+// command line. A program of the wrapper, such as xcrun, runs instead and
+// does not return.
 bool detectTarget(int argc, char **argv, Target &target) {
-  const char *cmd = argv[0];
-  const char *p = strrchr(cmd, '/');
-  char archName[16];
-  size_t len;
+  const char *calledName = getFileName(argv[0]);
 
-  if (p)
-    cmd = &p[1];
+  // A program without a target, such as xcrun.
+  target.triple.programName = calledName;
 
-  target.toolName = getToolName(cmd);
-
-  if (auto *prog = program::getProg(cmd))
+  if (auto *prog = program::getProg(calledName))
     (*prog)(argc, argv, target);
 
-  // -> x86_64 <- -apple-darwin13
-  p = strchr(cmd, '-');
-  len = (p ? p : cmd) - cmd;
-
-  if (len >= sizeof(archName))
+  if (!readTargetFromCalledName(calledName, target))
     return false;
 
-  memcpy(archName, cmd, len);
-  archName[len] = '\0';
+  const std::string &programName = target.triple.programName;
 
-  target.primaryArch = parseArch(archName);
-
-  if (target.primaryArch != Arch::UNKNOWN_ARCH) {
-    cmd += len;
-
-    if (*cmd++ != '-')
-      return false;
-
-    if (strncmp(cmd, "apple-", 6))
-      return false;
-
-    cmd += 6;
-
-    if (strncmp(cmd, "darwin", 6))
-      return false;
-
-    if (!(p = strchr(cmd, '-')))
-      return false;
-
-    target.targetOS = std::string(cmd, p - cmd);
-    target.compiler = getCompilerIdentifier(&p[1]);
-    target.compilerName = &p[1];
-
-    if (target.compilerName == "cc") {
+  // The compiler, or a program such as xcrun in x86_64-apple-darwin24.4-xcrun.
+  // Without one, as in "o64", the default compiler is used.
+  if (!programName.empty()) {
+    if (programName == "cc") {
       target.compiler = getDefaultCompilerIdentifier();
       target.compilerName = getDefaultCompilerName();
-    } else if (target.compilerName == "c++") {
+    } else if (programName == "c++") {
       target.compiler = getDefaultCXXCompilerIdentifier();
       target.compilerName = getDefaultCXXCompilerName();
-    } else if (auto *prog = program::getProg(target.compilerName)) {
-      (*prog)(argc, argv, target);
+    } else {
+      target.compiler = getCompilerIdentifier(programName.c_str());
+      target.compilerName = programName;
+
+      if (auto *prog = program::getProg(programName))
+        (*prog)(argc, argv, target);
     }
-
-    if (target.targetOS != getDefaultTarget())
-      warn << "this wrapper was built for target "
-            << "'" << getDefaultTarget() << "'" << warn.endl();
-
-    if (!commandopts::parse(argc, argv, target))
-      return false;
-
-    detectCXXLib(target);
-    return target.setup();
   }
 
-  if (!strncmp(cmd, "o32", 3))
-    target.primaryArch = Arch::I386;
-  else if (!strncmp(cmd, "o64h", 4))
-    target.primaryArch = Arch::X86_64H;
-  else if (!strncmp(cmd, "o64", 3))
-    target.primaryArch = Arch::X86_64;
-  else if (!strncmp(cmd, "oa64e", 5))
-    target.primaryArch = Arch::ARM64E;
-  else if (!strncmp(cmd, "oa64", 4))
-    target.primaryArch = Arch::ARM64;
-  else
-    return false;
-
-  if (const char *p = strchr(cmd, '-')) {
-    const char *compilerName = &cmd[p - cmd + 1];
-    target.compiler = getCompilerIdentifier(compilerName);
-    target.compilerName = compilerName;
-  }
+  if (target.triple.os != getDefaultTarget())
+    warn << "this wrapper was built for target "
+         << "'" << getDefaultTarget() << "'" << warn.endl();
 
   if (!commandopts::parse(argc, argv, target))
     return false;
 
-  detectCXXLib(target);
+  splitCXXStdlibFromCompilerName(target);
   return target.setup();
 }
 
@@ -666,16 +641,14 @@ int main(int argc, char **argv) {
       argv[0] = p;
   }
 
-  if (!detectTarget(argc, argv, target)) {
-    err << "while detecting target" << err.endl();
+  if (!detectTarget(argc, argv, target))
     return 1;
-  }
 
   if (debug) {
     b.halt();
 
     if (debug >= 2) {
-      dbg << "detected target triple: " << target.getTriple() << dbg.endl();
+      dbg << "detected target triple: " << target.triple.str() << dbg.endl();
       dbg << "detected compiler: " << target.compilerName << dbg.endl();
 
       dbg << "detected stdlib: " << getStdlibString(target.stdlib)

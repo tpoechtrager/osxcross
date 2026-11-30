@@ -83,9 +83,9 @@ int conf(int, char **, Target &target) {
   print("CCTOOLS_PATH", target.execDir);
   print("LIBLTO_PATH", ltoPath);
   print("LINKER_VERSION", getLinkerVersion());
-  print("SUPPORTED_ARCHS", getSupportedArchsString());
-  print("GCC_TARGET_ARCHS", getSupportedArchsString(true));
-  print("DEFAULT_ARCH", getArchName(getDefaultArch()));
+  print("SUPPORTED_ARCHS", getSupportedArchsString(Compiler::CLANG));
+  print("GCC_TARGET_ARCHS", getSupportedArchsString(Compiler::GCC));
+  print("DEFAULT_ARCH", getArchName(getDefaultArch(Compiler::CLANG)));
 
   return 0;
 }

@@ -181,7 +181,7 @@ int ld(int argc, char **argv, target::Target &target) {
         defaultMinimum = sdkVersion;
 
       const tools::Arch arch =
-          archName ? tools::parseArch(archName) : target.primaryArch;
+          archName ? tools::parseArch(archName) : target.triple.arch;
 
       defaultMinimum =
           std::max(defaultMinimum, target::getMinDeploymentTargetForArch(arch));

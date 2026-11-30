@@ -22,15 +22,18 @@
 #ifndef OSXCROSS_WRAPPER_TARGET_H
 #define OSXCROSS_WRAPPER_TARGET_H
 
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
 
 #include "tools/tools.h"
+#include "tools/target-tools.h"
 
 namespace target {
 
 using namespace tools;
+using namespace targettools;
 
 //
 // Default values for the Target struct
@@ -55,15 +58,19 @@ constexpr Compiler getDefaultCXXCompilerIdentifier() {
   return Compiler::CLANGXX;
 }
 
-constexpr const char *getSupportedArchsString(bool gcc = false) {
-  return gcc ? OSXCROSS_GCC_TARGET_ARCHS
-             : OSXCROSS_SUPPORTED_ARCHS;
+// The architectures that build.sh set for the compiler: SUPPORTED_ARCHS for
+// Clang, GCC_TARGET_ARCHS for GCC. Other compilers have none and abort.
+inline const char *getSupportedArchsString(Compiler compiler) {
+  if (isClang(compiler))
+    return OSXCROSS_SUPPORTED_ARCHS;
+  if (isGCC(compiler))
+    return OSXCROSS_GCC_TARGET_ARCHS;
+  abort();
 }
 
-// The architectures in SUPPORTED_ARCHS or, with GCC, GCC_TARGET_ARCHS; the
-// default architecture is the first one.
-std::vector<Arch> getSupportedArchs(bool gcc = false);
-Arch getDefaultArch(bool gcc = false);
+// The same as a list; the default architecture is the first one.
+std::vector<Arch> getSupportedArchs(Compiler compiler);
+Arch getDefaultArch(Compiler compiler);
 
 // The oldest macOS version that runs the architecture: 11.0 for arm64 and
 // arm64e, 10.8 for x86_64h; 0.0 (no limit) for the others.
@@ -146,11 +153,6 @@ private:
 //
 // Target
 //
-
-// Build a target triple such as x86_64-apple-darwin27.3. With
-// useAarch64InsteadOfArm64, arm64 is spelled aarch64 (GCC's name).
-std::string makeTriple(Arch arch, const char *vendor, const std::string &target,
-                       bool useAarch64InsteadOfArm64 = false);
 
 // Information about an SDK, such as its path and version.
 struct SDKInfo {
@@ -295,15 +297,10 @@ struct Target {
 
   bool isKnownCompiler() const;
 
-  const std::string &buildDefaultTriple(
-    std::string &triple,
-    bool gcc = false, bool useAarch64InsteadOfArm64 = false) const;
-
-  const std::string &getTriple() const { return triple; }
-
-  // <execDir>/<triple>-<tool>, by default for the current triple.
+  // <execDir>/<triple>-<tool>, such as .../x86_64-apple-darwin24.4-clang, for
+  // the triple of this call or for another one.
   std::string buildToolPath(const std::string &tool) const;
-  std::string buildToolPath(const std::string &toolTriple,
+  std::string buildToolPath(const AppleTriple &toolTriple,
                             const std::string &tool) const;
 
   void setCompilerPath();
@@ -330,29 +327,25 @@ struct Target {
   void addMaybeUnusedArgs(StringVector &dest, const StringVector &args);
   void addMaybeUnusedWrapperArgs(const StringVector &args);
   void addMaybeUnusedWrapperArg(const std::string &arg);
-  void setTriple(bool useAarch64InsteadOfArm64 = false);
   bool setup();
 
   //
   // Fixed per wrapper build and installation
   //
   BuildFlavor buildFlavor;          // stable | latest | llvm
-  const char *vendor;               // "apple"
   std::vector<Arch> supportedArchs; // SUPPORTED_ARCHS of this build
   std::string execDir;              // directory of the running executable
 
   //
   // Target (from the tool name and the command line)
   //
-  std::string toolName;       // the name the wrapper was called as,
-                              // without path and target: "gcc" for
-                              // x86_64-apple-darwin20.1-gcc and o64-gcc
-  std::string targetOS;       // darwin20.1, the OS part of the triple
-  Arch primaryArch;           // from the tool name (x86_64-..., o64-...);
-                              // GCC: also -arch, -m32, -m64
+  // From the name the wrapper was called as: x86_64-apple-darwin20.1-gcc, or
+  // an alias such as o64-gcc with the default vendor and OS. GCC also takes
+  // the architecture from -arch, -m32 and -m64. programName is "gcc"; for a
+  // name without a target, such as "xcrun", it is the whole name.
+  AppleTriple triple;
   std::vector<Arch> archs;    // -arch, -m32, -m64 (Clang); if empty,
-                              // setup() adds primaryArch
-  std::string triple;         // <primaryArch>-<vendor>-<targetOS>
+                              // setup() adds triple.arch
   OSVersion deploymentTarget; // -mmacosx-version-min= or
                               // MACOSX_DEPLOYMENT_TARGET; 0: not set,
                               // setup() sets the default
@@ -389,7 +382,9 @@ struct Target {
   // as "16.2.1", or "16" if GCC was configured with
   // --with-gcc-major-version-only.
   std::string gccVersionDir;
-  std::string gccTriple; // of the GCC installed by ./build_gcc.sh
+  // Of the GCC installed by ./build_gcc.sh, as in its directory names:
+  // aarch64-apple-darwin24.4 for arm64 (see findGCCInstallation())
+  AppleTriple gccTriple;
 
   //
   // Command line

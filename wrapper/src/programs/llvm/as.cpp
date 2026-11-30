@@ -109,7 +109,6 @@ int as(int argc, char **argv, target::Target &target) {
 
   // Run the clang wrapper for the same target, for example
   // x86_64-apple-darwinXX-as -> x86_64-apple-darwinXX-clang.
-  target.setTriple();
   std::string clang = target.buildToolPath("clang");
 
   std::vector<std::string> args;
