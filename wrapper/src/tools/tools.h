@@ -23,7 +23,6 @@
 #define OSXCROSS_WRAPPER_TOOLS_H
 
 #include <cstddef>
-#include <cstring>
 #include <iostream>
 #include <string>
 #include <vector>

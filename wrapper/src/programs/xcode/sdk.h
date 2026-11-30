@@ -22,8 +22,6 @@
 #ifndef OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_H
 #define OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_H
 
-#include <string>
-
 #include "target.h"
 
 namespace program {

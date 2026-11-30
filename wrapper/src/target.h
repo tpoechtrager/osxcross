@@ -22,8 +22,6 @@
 #ifndef OSXCROSS_WRAPPER_TARGET_H
 #define OSXCROSS_WRAPPER_TARGET_H
 
-#include <cstdlib>
-#include <cstring>
 #include <string>
 #include <vector>
 
