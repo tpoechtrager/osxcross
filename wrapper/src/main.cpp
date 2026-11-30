@@ -107,26 +107,14 @@ bool stdlib(const ParsedOption &opt) {
   if (opt.target.isGCC())
     warnExtension("'-stdlib='");
 
-  size_t i = 0;
-
-  for (auto stdlibName : StdlibNames) {
-    if (!strcmp(opt.val, stdlibName)) {
-      opt.target.stdlib = static_cast<Stdlib>(i);
-      break;
-    }
-    ++i;
-  }
-
-  if (i == (sizeof(StdlibNames) / sizeof(StdlibNames[0]))) {
+  if (!parseStdlib(opt.val, opt.target.stdlib)) {
+    const StringVector values = getStdlibStrings();
     err << "value of '-stdlib=' must be ";
 
-    for (size_t j = 0; j < i; ++j) {
-      err << "'" << StdlibNames[j] << "'";
-
-      if (j == i - 2)
-        err << " or ";
-      else if (j < i - 2)
-        err << ", ";
+    for (size_t i = 0; i < values.size(); ++i) {
+      if (i > 0)
+        err << (i + 1 == values.size() ? " or " : ", ");
+      err << "'" << values[i] << "'";
     }
 
     err << err.endl();

@@ -226,18 +226,16 @@ enum Stdlib {
   GCC_LIBSTDCXX // the libstdc++ of ./build_gcc.sh (-foc-use-gcc-libstdc++)
 };
 
-// The values of -stdlib=. "gcc-libstdc++" is an extension of the wrapper, the
-// same as -foc-use-gcc-libstdc++.
-constexpr const char *StdlibNames[] = {
-  "default",
-  "libc++",
-  "libstdc++",
-  "gcc-libstdc++"
-};
+// The value of -stdlib= for stdlib: "default", "libc++", "libstdc++" or
+// "gcc-libstdc++". "gcc-libstdc++" is an extension of the wrapper, the same
+// as -foc-use-gcc-libstdc++.
+const char *getStdlibString(Stdlib stdlib);
 
-constexpr const char *getStdlibString(Stdlib stdlib) {
-  return StdlibNames[stdlib];
-}
+// Reads a value of -stdlib= into stdlib; false if name is none of them.
+bool parseStdlib(const char *name, Stdlib &stdlib);
+
+// All values of -stdlib=, in the order of Stdlib.
+StringVector getStdlibStrings();
 
 //
 // macOS names and versions

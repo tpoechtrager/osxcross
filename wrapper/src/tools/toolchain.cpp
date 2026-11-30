@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <sstream>
 
 namespace tools {
@@ -150,6 +151,44 @@ Arch applyArchBits(Arch arch, int bits) {
   default:
     return arch;
   }
+}
+
+//
+// Standard libraries
+//
+
+namespace {
+
+// The values of -stdlib=, in the order of Stdlib.
+const char *const StdlibNames[] = {
+  "default",
+  "libc++",
+  "libstdc++",
+  "gcc-libstdc++"
+};
+
+} // unnamed namespace
+
+const char *getStdlibString(Stdlib stdlib) {
+  return StdlibNames[stdlib];
+}
+
+bool parseStdlib(const char *name, Stdlib &stdlib) {
+  size_t i = 0;
+
+  for (auto stdlibName : StdlibNames) {
+    if (!strcmp(name, stdlibName)) {
+      stdlib = static_cast<Stdlib>(i);
+      return true;
+    }
+    ++i;
+  }
+
+  return false;
+}
+
+StringVector getStdlibStrings() {
+  return StringVector(std::begin(StdlibNames), std::end(StdlibNames));
 }
 
 //
