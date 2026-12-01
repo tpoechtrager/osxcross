@@ -158,6 +158,9 @@ Or by using xcrun:
 - arm64: `xcrun clang++ -arch arm64 test.cpp -O3 -o test`
 - arm64e: `xcrun clang++ -arch arm64e test.cpp -O3 -o test`
 
+With several SDKs installed, select one by its name, as with Apple's xcrun:
+`xcrun -sdk macosx14.5 clang++ test.cpp -O3 -o test`.
+
 **GCC:** Replace `clang++` with `g++` as needed
 
 Check your target version with `osxcross-conf`, see `TARGET`.

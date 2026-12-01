@@ -150,20 +150,26 @@ SDKInfo Target::readSDKInfo(const std::string &path, const char *from) {
   }
 
   // SDKs before 11.0 have no SDKSettings.json, but their SDKSettings.plist
-  // states the version. Its MaximumDeploymentTarget is not used: up to SDK
-  // 10.12 it has no patch level ("10.6" instead of 10.6.99), so patch
-  // releases such as 10.6.8 would be rejected.
+  // states the version and the canonical name. Its MaximumDeploymentTarget
+  // is not used: up to SDK 10.12 it has no patch level ("10.6" instead of
+  // 10.6.99), so patch releases such as 10.6.8 would be rejected.
   if (!sdkInfo.version.num()) {
     std::string plistData;
     plist::Value plistSettings;
 
     if (getFileContent(path + "/SDKSettings.plist", plistData) &&
         plist::parse(plistData, plistSettings) &&
-        plistSettings["Version"].isString())
+        plistSettings["Version"].isString()) {
       sdkInfo.version.set(
           parseOSVersion(plistSettings["Version"].string.c_str(),
                          /*strict=*/true),
           From::SETTINGS_PLIST);
+
+      if (sdkInfo.canonicalName.empty() &&
+          plistSettings["CanonicalName"].isString())
+        sdkInfo.canonicalName.set(plistSettings["CanonicalName"].string,
+                                  From::SETTINGS_PLIST);
+    }
   }
 
   // If neither file provides a version, use the name of the SDK directory
@@ -192,6 +198,8 @@ SDKInfo Target::readSDKInfo(const std::string &path, const char *from) {
   return sdkInfo;
 }
 
+std::string Target::getSDKDir() const { return execDir + "/../SDK"; }
+
 OSVersion Target::parseSDKVersionFromDirName(std::string sdkPath) {
   // Ignore trailing slashes, as in "MacOSX15.4.sdk/".
   while (!sdkPath.empty() && sdkPath.back() == PathDiv)
@@ -213,6 +221,53 @@ OSVersion Target::parseSDKVersionFromDirName(std::string sdkPath) {
     return OSVersion();
 
   return parseOSVersion(sdkName + 6);
+}
+
+OSVersion Target::parseSDKName(const std::string &value) {
+  const std::string prefix = "macosx";
+  const std::string internal = ".internal";
+  if (!startsWith(value, prefix))
+    return OSVersion();
+
+  std::string rest = value.substr(prefix.size());
+
+  if (endsWith(rest, internal))
+    rest.resize(rest.size() - internal.size());
+
+  return parseOSVersion(rest.c_str(), /*strict=*/true);
+}
+
+std::string Target::findSDKByName(const std::string &name) const {
+  const OSVersion version = parseSDKName(name);
+  const std::string dir = getSDKDir();
+  std::vector<std::string> files = listFiles(dir);
+  std::string found;
+
+  if (!version.num())
+    return found;
+
+  std::sort(files.begin(), files.end());
+
+  for (const std::string &file : files) {
+    if (!startsWith(file, "MacOSX") || !endsWith(file, ".sdk"))
+      continue;
+
+    const std::string path = dir + "/" + file;
+
+    if (!dirExists(path) ||
+        parseSDKName(readSDKInfo(path, "OSXCross").canonicalName) != version)
+      continue;
+
+    // An entry named after the version wins at once. Only its own name is
+    // checked: MacOSX.sdk does not win, even if it points to the SDK.
+    if (parseOSVersion(file.c_str() + strlen("MacOSX")) == version)
+      return path;
+
+    if (found.empty())
+      found = path;
+  }
+
+  return found;
 }
 
 bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
@@ -248,23 +303,36 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
       from = source.option;
       fromSource = true;
       break;
+    case SDKSource::Use::NAME:
+      path = findSDKByName(source.value);
+      from = source.option;
+      fromSource = true;
+
+      if (path.empty()) {
+        if (!quiet)
+          err << "SDK \"" << source.value << "\" cannot be located"
+              << err.endl();
+        return false;
+      }
+      break;
     }
 
     break; // this source decides
   }
 
   if (path.empty()) {
-    // The SDK that's installed by build.sh. It is named after the macOS
-    // version of the target; the 10.4 SDK is named MacOSX10.4u.sdk
-    // (universal), the SDK for macOS 15.0 may also be named MacOSX15.sdk.
-    const OSVersion &targetVersion = triple.osVersion;
-    const std::string prefix = execDir + "/../SDK/MacOSX";
-    const char *suffix = targetVersion <= OSVersion(10, 4) ? "u.sdk" : ".sdk";
+    // The SDK installed by build.sh, named after the macOS version of the
+    // target; 10.4 and earlier end in "u" (universal).
+    const OSVersion &version = triple.osVersion;
+    const std::string prefix = getSDKDir() + "/MacOSX";
+    const char *suffix = version <= OSVersion(10, 4) ? "u.sdk" : ".sdk";
 
-    path = prefix + targetVersion.shortStr() + suffix;
+    path = prefix + version.shortStr() + suffix;
 
-    if (!dirExists(path) && targetVersion.minor == 0)
-      path = prefix + targetVersion.majorStr() + suffix;
+    // Apple names the SDK of an x.0 release after the major version only, as
+    // in MacOSX13.sdk, and build.sh keeps that name.
+    if (!dirExists(path) && version.minor == 0)
+      path = prefix + version.majorStr() + suffix;
   }
 
   //

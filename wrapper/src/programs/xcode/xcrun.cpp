@@ -84,11 +84,11 @@ bool getToolPath(Target &target, std::string &toolPath, std::string tool) {
     tool = fileName; // map /usr/bin/clang (etc.) to <triple>-clang
 
   if (toolPath.empty()) {
-    // Without a target in its name, xcrun has the default triple of this
-    // build, but takes the default architecture of GCC for GCC, which may
-    // have none for the default architecture of Clang. With a target, as in
-    // arm64-apple-darwin27-xcrun, the tools are those of that target: -f gcc
-    // fails if there is no GCC for arm64.
+    // A plain xcrun has the default triple of this build. For GCC, it takes
+    // GCC's default architecture instead, because build_gcc.sh may not have
+    // built GCC for Clang's default architecture, such as arm64. An xcrun
+    // with a target in its name, such as arm64-apple-darwin27-xcrun, keeps
+    // the architecture of that target.
     AppleTriple triple = target.triple;
     const Compiler compiler = getCompilerIdentifier(tool.c_str());
 

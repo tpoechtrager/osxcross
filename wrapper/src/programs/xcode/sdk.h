@@ -34,7 +34,8 @@ namespace xcode {
 //   3. OSXCROSS_SDKROOT
 // As with Apple's xcrun, "macosx", "macosx.internal" and "/" select the
 // default SDK, and so does an empty -sdk. An empty SDKROOT or "/" counts as
-// not set. Any other value is the SDK directory.
+// not set. A name such as "macosx15.4" in -sdk or SDKROOT selects the
+// installed SDK of that name. Any other value is the SDK directory.
 bool determineSDK(target::Target &target, const char *sdkOption,
                   bool quiet = false);
 

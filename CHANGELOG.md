@@ -40,6 +40,10 @@ All notable changes to OSXCross, newest first.
 ### Fixed
 
 - wrapper:
+  - `xcrun -sdk` and `xcodebuild -sdk` accept the name of an SDK, such as `macosx15.4`, as Apple's  
+    tools do, and use the installed SDK of that name. `xcrun` and the `as` of the `llvm` flavor also  
+    take such a name from `SDKROOT`. Previously, the name was taken for a directory and the call  
+    failed.
   - GCC now checks `-arch`, `-m32` and `-m64` against the architectures it was built for, not those  
     of Clang. `o64-gcc -arch arm64` with a GCC without arm64 now reports "architecture 'arm64' is  
     not supported!" instead of "cannot execute '.../arm64-apple-darwin23.5-base-gcc'".

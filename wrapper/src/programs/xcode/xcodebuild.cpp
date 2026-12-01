@@ -118,8 +118,9 @@ int sdkInfo(Target &target) {
   if (!determineSDKFromOption(target, sdkOption))
     return UsageError;
 
-  // An SDK whose version is unknown has no SDKVersion and no
-  // PlatformVersion; do not print "0.0" for them.
+  // If the SDK version is unknown, there is nothing to print for SDKVersion
+  // and PlatformVersion. Asking for one of them, or for all keys, is then an
+  // error instead of printing "0.0".
   if (!target.sdk.version.num()) {
     bool needsVersion = keys.empty();
 

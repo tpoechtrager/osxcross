@@ -99,12 +99,14 @@ struct Target {
     enum class Use {
       SKIP,        // the source gives nothing, check the next one
       DEFAULT_SDK, // the installed default SDK
-      PATH         // value is the SDK directory
+      PATH,        // value is the SDK directory
+      NAME         // value is the name of an installed SDK: "macosx15.4"
     };
 
     // Decides what the value of a given source means: skip it, use the
-    // default SDK, or use the value as the SDK directory. Without a check,
-    // an empty value is skipped and any other value is the SDK directory.
+    // default SDK, or use the value as the SDK directory or as the name of
+    // an SDK. Without a check, an empty value is skipped and any other value
+    // is the SDK directory.
     typedef Use (*Check)(const std::string &value);
 
     // An environment variable: nullptr, as from getenv(), means not set.
@@ -142,20 +144,36 @@ struct Target {
   // "macosx15.4").
   static SDKInfo readSDKInfo(const std::string &path, const char *from);
 
+  // The directory of the installed SDKs: <execDir>/../SDK.
+  std::string getSDKDir() const;
+
   // The macOS version in the name of an SDK directory, for SDKs without
   // SDKSettings.json: 15.4 for "/path/to/MacOSX15.4.sdk"; 0.0 if the name
   // does not start with "MacOSX".
   static OSVersion parseSDKVersionFromDirName(std::string sdkPath);
 
+  // The version in an SDK name as given to xcrun -sdk: 15.4 for
+  // "macosx15.4", 11.0 for "macosx11". ".internal" may follow the version,
+  // an extension of OSXCross. 0.0 if value is no such name.
+  static OSVersion parseSDKName(const std::string &value);
+
+  // Finds the installed SDK with a name such as "macosx15.4", as xcrun -sdk
+  // does, and returns its directory; an empty string if there is none. Only
+  // the MacOSX*.sdk directories in getSDKDir() count. If several of them
+  // hold the SDK, the one named after its version, such as MacOSX15.4.sdk,
+  // wins over another, such as MacOSX15.sdk.
+  std::string findSDKByName(const std::string &name) const;
+
   // Determine the SDK in use, sdk. The first of sources that gives one wins
   // (see SDKSource), else the default SDK:
-  // <execDir>/../SDK/MacOSX<version>.sdk, named after the macOS version that
+  // MacOSX<version>.sdk in getSDKDir(), named after the macOS version that
   // belongs to the target. sources come from compilerSDKSources(); xcrun and
   // xcodebuild call this through xcode::determineSDK().
   //
   // The values of the SDK come from readSDKInfo(). Prints an error, unless
   // quiet, and returns false if the directory does not exist; sdk is set
-  // anyway.
+  // anyway. If a source gives an SDK name that no installed SDK has, it
+  // returns false and sdk is not set.
   bool determineSDK(const std::vector<SDKSource> &sources,
                     bool quiet = false);
 

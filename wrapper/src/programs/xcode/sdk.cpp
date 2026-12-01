@@ -34,12 +34,16 @@ namespace program {
 namespace xcode {
 namespace {
 
-// -sdk: these values select the default SDK, any other value is the SDK
-// directory, even if it is relative or does not exist.
+// The value of -sdk: "macosx", "macosx.internal", "/" and an empty value
+// select the default SDK. A name such as "macosx15.4" selects the
+// installed SDK of that name. Any other value is the SDK directory, even
+// if it is relative or does not exist.
 Target::SDKSource::Use checkSDK(const std::string &value) {
   if (value == "macosx" || value == "macosx.internal" || value == "/" ||
       value.empty())
     return Target::SDKSource::Use::DEFAULT_SDK;
+  if (Target::parseSDKName(value).num())
+    return Target::SDKSource::Use::NAME;
   return Target::SDKSource::Use::PATH;
 }
 
@@ -48,9 +52,7 @@ std::vector<Target::SDKSource> xcodeSDKSources(const char *sdkOption) {
   auto checkSDKRoot = [](const std::string &value) {
     if (value.empty() || value == "/")
       return Target::SDKSource::Use::SKIP;
-    if (value == "macosx" || value == "macosx.internal")
-      return Target::SDKSource::Use::DEFAULT_SDK;
-    return Target::SDKSource::Use::PATH;
+    return checkSDK(value);
   };
 
   return {{"-sdk", sdkOption, checkSDK},
