@@ -26,7 +26,6 @@
 #include "compat.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -630,30 +629,6 @@ bool detectTarget(int argc, char **argv, Target &target) {
   splitCXXStdlibFromCompilerName(target);
   return target.setup();
 }
-
-//
-// Time
-//
-
-// Measures the elapsed time, excluding the time between halt() and resume().
-class Benchmark {
-  typedef std::chrono::steady_clock Clock;
-
-public:
-  Benchmark() : start(Clock::now()) {}
-
-  double getMilliseconds() const {
-    return std::chrono::duration<double, std::milli>(Clock::now() - start)
-        .count();
-  }
-
-  void halt() { haltTime = Clock::now(); }
-  void resume() { start += Clock::now() - haltTime; }
-
-private:
-  Clock::time_point start;
-  Clock::time_point haltTime;
-};
 
 } // unnamed namespace
 

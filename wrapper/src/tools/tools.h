@@ -22,6 +22,7 @@
 #ifndef OSXCROSS_WRAPPER_TOOLS_H
 #define OSXCROSS_WRAPPER_TOOLS_H
 
+#include <chrono>
 #include <cstddef>
 #include <iostream>
 #include <string>
@@ -58,6 +59,30 @@ void appendUTF8(std::string &out, unsigned code);
 // The debug level set with OCDEBUG: 0 if it is unset, not a number or
 // negative, otherwise its value (1 = debug messages, 2 = more of them).
 int getDebugLevel();
+
+//
+// Time
+//
+
+// Measures the elapsed time, excluding the time between halt() and resume().
+class Benchmark {
+  typedef std::chrono::steady_clock Clock;
+
+public:
+  Benchmark() : start(Clock::now()) {}
+
+  double getMilliseconds() const {
+    return std::chrono::duration<double, std::milli>(Clock::now() - start)
+        .count();
+  }
+
+  void halt() { haltTime = Clock::now(); }
+  void resume() { start += Clock::now() - haltTime; }
+
+private:
+  Clock::time_point start;
+  Clock::time_point haltTime;
+};
 
 //
 // Terminal text colors
