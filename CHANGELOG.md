@@ -7,6 +7,22 @@ All notable changes to OSXCross, newest first.
 ### Added
 
 - wrapper:
+  - A test suite for the wrapper in [`wrapper/unit-tests`](wrapper/unit-tests/README.md), with unit
+    and driver tests.  
+    At the time of writing, 869 tests cover 97.6 % of the wrapper's lines and 93.2 % of its branches.  
+    They require a C++ compiler, GNU make and Python 3 and run without a macOS SDK or an OSXCross build.
+    - `wrapper/unit-tests/run.sh` builds the wrapper and tests, then runs each test in its own process.  
+      In parallel, the tests run in a few seconds. Use `-j` to set the job count (one per processor by default).
+    - Unit tests cover the wrapper's code, including response-file handling and argument parsing.  
+      They also check how the wrapper reads plist and JSON files.
+    - Driver tests run the wrapper in a temporary installation with fake compilers and SDKs.  
+      They check the arguments and environment passed to Clang and GCC across all build flavors,  
+      using SDK fixtures from 10.6 to 27.3.
+    - Additional tests check the wrapper's arguments with Clang (from `PATH` or the `OSXCROSS_TEST_CLANG` directory).  
+      Set `OSXCROSS_TEST_TARBALLS` to check the metadata the wrapper reports for real SDK archives.
+    - `coverage.sh` writes a coverage report. `scripts/mutate.sh` introduces bugs into the wrapper  
+      and checks that the tests catch them.
+    - The tests run on Linux, macOS, FreeBSD and OpenBSD.
   - `-mtargetos=macos<version>` and `-mtargetos=macosx<version>` set the deployment target, as with  
     Clang: they cannot be combined with `-mmacosx-version-min` or a `-target` for `macos`, and they  
     win over `MACOSX_DEPLOYMENT_TARGET`. Previously, every compile with `-mtargetos=` failed. With  

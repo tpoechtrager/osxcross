@@ -27,6 +27,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -630,6 +631,63 @@ bool detectTarget(int argc, char **argv, Target &target) {
   return target.setup();
 }
 
+// With OSXCROSS_UNIT_TEST=2, the wrapper writes the command that it would run
+// and a few variables for the compiler to the file named by
+// OSXCROSS_UNIT_TEST_OUTPUT. All values end with a NUL character: the
+// compiler path, argv[0] of the compiler, the number of arguments, the
+// arguments, and then each of the variables as NAME=value, or as NAME if it
+// is not set. Returns false if the file could not be written.
+bool writeUnitTestOutput(const Target &target) {
+  const char *path = getenv("OSXCROSS_UNIT_TEST_OUTPUT");
+
+  if (!path)
+    return true;
+
+  StringVector args(target.wrapperArgs.begin() + 1, target.wrapperArgs.end());
+  args.insert(args.end(), target.userArgs.begin(), target.userArgs.end());
+
+  std::string out = target.compilerPath;
+  out += '\0';
+  out += target.wrapperArgs[0];
+  out += '\0';
+  out += std::to_string(args.size());
+  out += '\0';
+
+  for (const std::string &arg : args) {
+    out += arg;
+    out += '\0';
+  }
+
+  static const char *const Variables[] = {
+    "COMPILER_PATH", "OSXCROSS_GCC_LIBSTDCXX", "OSXCROSS_AS_TARGET_VERSION",
+    "SDKROOT", "OSXCROSS_SDKROOT", "MACOSX_DEPLOYMENT_TARGET"
+  };
+
+  for (const char *name : Variables) {
+    out += name;
+
+    if (const char *value = getenv(name)) {
+      out += '=';
+      out += value;
+    }
+
+    out += '\0';
+  }
+
+  FILE *file = fopen(path, "wb");
+  bool written = false;
+
+  if (file) {
+    written = fwrite(out.data(), 1, out.size(), file) == out.size();
+    written = fclose(file) == 0 && written;
+  }
+
+  if (!written)
+    err << "cannot write '" << path << "'" << err.endl();
+
+  return written;
+}
+
 } // unnamed namespace
 
 //
@@ -639,6 +697,7 @@ bool detectTarget(int argc, char **argv, Target &target) {
 int main(int argc, char **argv) {
   Benchmark b;
   Target target;
+  std::vector<char *> unitTestArgv;
   int rc = -1;
 
   debug = getDebugLevel();
@@ -646,8 +705,14 @@ int main(int argc, char **argv) {
   if (char *p = getenv("OSXCROSS_UNIT_TEST")) {
     unitTest = atoi(p);
 
-    if ((p = getenv("OSXCROSS_PROG_NAME")))
-      argv[0] = p;
+    if ((p = getenv("OSXCROSS_PROG_NAME"))) {
+      // Not argv[0] itself: on OpenBSD, the wrapper finds its own path from
+      // the argument array of the process, which must keep the real name.
+      unitTestArgv.assign(argv, argv + argc);
+      unitTestArgv[0] = p;
+      unitTestArgv.push_back(nullptr);
+      argv = unitTestArgv.data();
+    }
   }
 
   if (!detectTarget(argc, argv, target))
@@ -718,8 +783,12 @@ int main(int argc, char **argv) {
     dbg << "=== time spent in wrapper: " << ms << " ms" << dbg.endl();
   }
 
-  if (unitTest == 2)
+  if (unitTest == 2) {
+    if (rc == -1 && !writeUnitTestOutput(target))
+      return 1;
+
     return 0;
+  }
 
   if (rc == -1) {
     StringVector compilerArgs = target.wrapperArgs;

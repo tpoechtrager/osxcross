@@ -75,7 +75,8 @@ Exceptions:
 
 ## Checking the style
 
-Run [`wrapper/check_coding_style.sh`](check_coding_style.sh). It checks:
+Run [`wrapper/check_coding_style.sh`](check_coding_style.sh). It checks
+the sources in `src/` and those of the tests in `unit-tests/`:
 
 - the names, with `clang-tidy` (tested with 21.1.0) and the rules in
   [`wrapper/src/.clang-tidy`](src/.clang-tidy),
