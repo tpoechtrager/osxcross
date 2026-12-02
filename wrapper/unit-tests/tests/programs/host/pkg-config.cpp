@@ -136,7 +136,7 @@ std::string echoingPkgConfig(const Installation &inst) {
 
 // Without a variable of the wrapper, pkg-config of the host would look in
 // /usr for packages of the host, so it is not started (see
-// README.PKG-CONFIG.md).
+// docs/using/pkg-config.md).
 TEST("without OSXCROSS_PKG_CONFIG_* it is a no-op that fails") {
   Installation inst;
   const std::string fake = echoingPkgConfig(inst);
@@ -144,7 +144,7 @@ TEST("without OSXCROSS_PKG_CONFIG_* it is a no-op that fails") {
                            {"PATH=" + fake + ":/usr/bin:/bin"});
   CHECK_EQ(run.proc.exitCode, 1);
   CHECK_CONTAINS(run.proc.err, "is a no-op");
-  CHECK_CONTAINS(run.proc.err, "README.PKG-CONFIG.md");
+  CHECK_CONTAINS(run.proc.err, "docs/using/pkg-config.md");
   CHECK_EQ(run.proc.out, "");
 }
 

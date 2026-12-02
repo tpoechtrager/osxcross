@@ -211,8 +211,8 @@ find_library(COREFOUNDATION_FRAMEWORK CoreFoundation REQUIRED)
 target_link_libraries(hello PRIVATE "${COREFOUNDATION_FRAMEWORK}")
 ```
 
-See [README.MACPORTS.md](README.MACPORTS.md) and
-[README.PKG-CONFIG.md](README.PKG-CONFIG.md) for package-specific details.
+See [macports.md](macports.md) and
+[pkg-config.md](pkg-config.md) for package-specific details.
 
 ### Installing and Testing
 

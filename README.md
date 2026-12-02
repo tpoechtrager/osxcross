@@ -58,22 +58,22 @@ triple, SDK sysroot, deployment target, and linker for macOS automatically.
 
 Additional scripts can build optional compiler and runtime components:
 
-- [Current upstream LLVM/Clang and LLD](README.BUILD-CLANG.md)
+- [Current upstream LLVM/Clang and LLD](docs/building/clang.md)
   (`./build_clang.sh`)
-- [Apple Clang](README.BUILD-CLANG.md)
+- [Apple Clang](docs/building/clang.md)
   (`./build_apple_clang.sh`)
-- [Vanilla GCC for x86_64, with i386 multilib where supported](README.BUILD-GCC.md)
+- [Vanilla GCC for x86_64, with i386 multilib where supported](docs/building/gcc.md)
   (`./build_gcc.sh`)
-- [An experimental Darwin GCC fork for ARM64 and x86_64](README.BUILD-GCC.md)
+- [An experimental Darwin GCC fork for ARM64 and x86_64](docs/building/gcc.md)
   (`./build_gcc_with_arm64_support.sh`)
-- The [compiler-rt runtime library](README.COMPILER-RT.md) (`./build_compiler_rt.sh`)
+- The [compiler-rt runtime library](docs/building/compiler-rt.md) (`./build_compiler_rt.sh`)
 
 ---
 
 ### Package Manager
 
 A minimal MacPorts package manager is included.
-See [README.MACPORTS.md](README.MACPORTS.md).
+See [docs/using/macports.md](docs/using/macports.md).
 
 ---
 
@@ -81,7 +81,7 @@ See [README.MACPORTS.md](README.MACPORTS.md).
 
 For CMake projects, OSXCross provides architecture- and compiler-specific 
 launchers together with an installed toolchain file.  
-See [README.CMAKE.md](README.CMAKE.md) for setup, compiler selection, universal
+See [docs/using/cmake.md](docs/using/cmake.md) for setup, compiler selection, universal
 binaries, package discovery, and complete examples.
 
 ---
@@ -90,16 +90,16 @@ binaries, package discovery, and complete examples.
 
 #### Prerequisites
 
-1. [Generate the SDK](README.SDK.md) or use the [OSXCross Open SDK](README.SDK.md#osxcross-open-sdk), and place the archive in the `tarballs/` directory.
+1. [Generate the SDK](docs/building/sdk.md) or use the [OSXCross Open SDK](docs/building/sdk.md#osxcross-open-sdk), and place the archive in the `tarballs/` directory.
 
 2. Install the OSXCross build dependencies:
 
-   See [README.BUILD-DEPENDENCIES.md](README.BUILD-DEPENDENCIES.md) for required and optional dependencies,  
+   See [docs/building/dependencies.md](docs/building/dependencies.md) for required and optional dependencies,  
    Debian/Ubuntu installation commands, and the systems supported by `tools/get_dependencies.sh`.
 
 3. Optionally, build a recent version of Clang and LLD:
 
-   See [README.BUILD-CLANG.md](README.BUILD-CLANG.md) for dependencies and instructions for building  
+   See [docs/building/clang.md](docs/building/clang.md) for dependencies and instructions for building  
    upstream LLVM/Clang or Apple Clang.
 
 #### Build OSXCross
@@ -126,7 +126,7 @@ Add `<target>/bin` to your `PATH` after installation.
 
 #### Build GCC (Optional)
 
-See [README.BUILD-GCC.md](README.BUILD-GCC.md) for dependencies and instructions for  
+See [docs/building/gcc.md](docs/building/gcc.md) for dependencies and instructions for  
 building the ARM64 Darwin GCC fork or vanilla GCC.
 
 ---
@@ -135,10 +135,10 @@ building the ARM64 Darwin GCC fork or vanilla GCC.
 
 OSXCross supports two types of SDKs:
 
-- [Apple's proprietary SDK](README.SDK.md#packaging-apples-sdk) (**recommended**): extracted from Xcode or the Xcode Command Line Tools.
-- The [OSXCross Open SDK](README.SDK.md#osxcross-open-sdk): built from open source only. It is not a full replacement for Apple's SDKs.
+- [Apple's proprietary SDK](docs/building/sdk.md#packaging-apples-sdk) (**recommended**): extracted from Xcode or the Xcode Command Line Tools.
+- The [OSXCross Open SDK](docs/building/sdk.md#osxcross-open-sdk): built from open source only. It is not a full replacement for Apple's SDKs.
 
-**See [README.SDK.md](README.SDK.md) for instructions on getting an SDK.**
+**See [docs/building/sdk.md](docs/building/sdk.md) for instructions on getting an SDK.**
 
 ---
 

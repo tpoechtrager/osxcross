@@ -3,7 +3,7 @@
 ##
 ## A minimalistic MacPorts Package Manager for OSXCross,
 ## based on: https://github.com/maci0/pmmacports.
-## Please see README.MACPORTS for more.
+## Please see docs/using/macports.md for more.
 ## License: GPLv2.
 ##
 
@@ -56,7 +56,7 @@ require()
 
 if [ -z "$MACOSX_DEPLOYMENT_TARGET" ]; then
   errorMsg "you must set MACOSX_DEPLOYMENT_TARGET first."
-  errorMsg "please see README.MACPORTS."
+  errorMsg "please see docs/using/macports.md."
   exit 1
 fi
 
@@ -749,7 +749,7 @@ removeDylibs()
 
 showHelpText()
 {
-  errorMsg "please see README.MACPORTS"
+  errorMsg "please see docs/using/macports.md"
 }
 
 main()

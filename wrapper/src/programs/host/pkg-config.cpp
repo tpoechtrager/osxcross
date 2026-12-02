@@ -119,7 +119,8 @@ int pkg_config(int argc, char **argv, Target &target) {
     if (!useNativeVariables) {
       for (const EnvVar &envVar : unset) {
         warn << argv[0] << ": ignoring environment variable '" << envVar.name
-             << "' - please see README.PKG-CONFIG.md for more" << warn.endl();
+             << "' - please see docs/using/pkg-config.md for more"
+             << warn.endl();
 
         unsetenv(envVar.name.c_str());
       }
@@ -137,7 +138,8 @@ int pkg_config(int argc, char **argv, Target &target) {
                                 std::vector<std::string>(argv, argv + argc));
   }
 
-  warn << argv[0] << " is a no-op - please see README.PKG-CONFIG.md for more"
+  warn << argv[0]
+       << " is a no-op - please see docs/using/pkg-config.md for more"
        << warn.endl();
 
   return 1;

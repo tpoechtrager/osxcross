@@ -36,6 +36,7 @@ All notable changes to OSXCross, newest first.
 
 ### Changed
 
+- The user documentation moved from the repository root to `docs/`.
 - wrapper:
   - `-darwin-target-variant` and `-darwin-target-variant-triple` (Mac Catalyst) are now ignored with  
     a warning, since Mac Catalyst is not supported.
