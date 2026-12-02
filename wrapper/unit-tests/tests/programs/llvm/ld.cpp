@@ -90,6 +90,19 @@ TEST("other options of ld64 go to ld64.lld as they are") {
   CHECK(t.has("-headerpad_max_install_names"));
 }
 
+TEST("-ld_classic, -ld_new and -no_compact_unwind are dropped") {
+  LdInstallation t;
+
+  for (const char *option : {"-ld_classic", "-ld_new", "-no_compact_unwind"}) {
+    const Run run = t.run({"-arch", "arm64", option, "-dead_strip", "a.o",
+                           "-o", "a.out"});
+    CHECK_EQ(run.proc.exitCode, 0);
+    CHECK(!t.has(option));
+    CHECK(t.has("-dead_strip"));
+    CHECK(t.has("a.o"));
+  }
+}
+
 TEST("the platform version is added") {
   LdInstallation t;
   const Run run = t.run({"-arch", "arm64", "a.o", "-o", "a.out"});

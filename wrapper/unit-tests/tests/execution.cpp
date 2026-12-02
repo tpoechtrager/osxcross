@@ -163,8 +163,7 @@ TEST("ld translates legacy options in a response file") {
   CHECK(output.hasArgs({"-syslibroot", inst.sdkPath()}));
   CHECK(output.hasArgs({"-arch", "arm64", "-Llibrary dir", "-o", "result file",
                         "source file.o"}));
-  for (const char *arg : {"-macosx_version_min", "-sdk_version", "-ld_classic",
-                          "-ld_new", "-no_compact_unwind"})
+  for (const char *arg : {"-macosx_version_min", "-sdk_version"})
     CHECK(!output.hasArgs({arg}));
 
   output.checkResponseFile(inst);

@@ -169,7 +169,6 @@ TOOL_PROBE_INPUTS = {
     'compiler.rsp': '-c "source file.c" -o "result file.o" ""\n',
     'as.rsp': '-Q -q -V -o "result file.o" "source file.s"\n',
     'ld.rsp': ('-arch arm64 -macosx_version_min 11.2 -sdk_version 26.1\n'
-               '-ld_classic -ld_new -no_compact_unwind '
                '"-Llibrary dir" -o "result file" "source file.o"\n'),
     'ld-version.rsp': '-v\n',
     'cycle.rsp': '@cycle.rsp\n',
