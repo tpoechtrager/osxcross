@@ -26,7 +26,7 @@
 #include <vector>
 
 #include "target.h"
-#include "programs/xcode/sdk.h"
+#include "programs/xcode/sdk-option.h"
 
 using target::Target;
 

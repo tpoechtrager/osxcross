@@ -19,8 +19,8 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_H
-#define OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_H
+#ifndef OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
+#define OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
 
 #include "target.h"
 
@@ -48,4 +48,4 @@ bool determineSDKFromOption(target::Target &target, const char *sdkOption,
 } // namespace xcode
 } // namespace program
 
-#endif // OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_H
+#endif // OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H

@@ -32,7 +32,7 @@
 #include "target.h"
 #include "programs/programs.h"
 #include "programs/argument-parser.h"
-#include "programs/xcode/sdk.h"
+#include "programs/xcode/sdk-option.h"
 
 using namespace tools;
 using namespace target;

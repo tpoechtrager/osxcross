@@ -83,7 +83,7 @@ SRCS= \
  programs/macos/sw_vers.cpp \
  programs/xcode/xcrun.cpp \
  programs/xcode/xcodebuild.cpp \
- programs/xcode/sdk.cpp \
+ programs/xcode/sdk-option.cpp \
  programs/llvm/lipo.cpp \
  programs/llvm/ld.cpp \
  programs/llvm/as.cpp

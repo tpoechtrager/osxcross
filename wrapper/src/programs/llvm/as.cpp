@@ -31,7 +31,7 @@
 #include "tools/response-file.h"
 #include "target.h"
 #include "programs/programs.h"
-#include "programs/xcode/sdk.h"
+#include "programs/xcode/sdk-option.h"
 
 namespace program {
 namespace llvm {
