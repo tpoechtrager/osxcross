@@ -19,7 +19,7 @@ mkdir -p $BUILD_DIR
 source $BASE_DIR/tools/trap_exit.sh
 
 if [ -z "$CLANG_VERSION" ]; then
-  CLANG_VERSION=23.1.5
+  CLANG_VERSION=23.1.6
 fi
 
 if [ -z "$INSTALLPREFIX" ]; then
