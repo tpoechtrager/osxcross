@@ -26,9 +26,11 @@
 #include <vector>
 
 #include "target.h"
+#include "tools/sdk.h"
 #include "programs/xcode/sdk-option.h"
 
 using target::Target;
+using tools::sdk::parseSDKName;
 
 namespace program {
 namespace xcode {
@@ -42,7 +44,7 @@ Target::SDKSource::Use checkSDK(const std::string &value) {
   if (value == "macosx" || value == "macosx.internal" || value == "/" ||
       value.empty())
     return Target::SDKSource::Use::DEFAULT_SDK;
-  if (Target::parseSDKName(value).num())
+  if (parseSDKName(value).num())
     return Target::SDKSource::Use::NAME;
   return Target::SDKSource::Use::PATH;
 }

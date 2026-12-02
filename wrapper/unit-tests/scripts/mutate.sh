@@ -98,10 +98,10 @@ variant empty-linker-version-passed-on target.cpp \
   'if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])' \
   'if (linkerVersion)'
 
-variant sdk-plist-ignored target.cpp \
+variant sdk-plist-ignored tools/sdk.cpp \
   'if (!sdkInfo.version.num()) {' 'if (false) {'
 
-variant sdk-plist-beats-json target.cpp \
+variant sdk-plist-beats-json tools/sdk.cpp \
   'if (!sdkInfo.version.num()) {' 'if (true) {'
 
 variant xcrun-status-1 programs/xcode/xcrun.cpp \

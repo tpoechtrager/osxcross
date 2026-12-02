@@ -101,7 +101,7 @@ readSystemVersion(const std::string &sdkPath) {
 
 // The first line of the block that "-version -sdk <sdk>" prints, as Apple's:
 // "MacOSX15.5.sdk - macOS 15.5 (macosx15.5)". The names come from
-// Target::readSDKInfo().
+// readSDKInfo().
 std::string sdkHeading(const SDKInfo &sdk) {
   std::string dirName = sdk.path;
   while (dirName.size() > 1 && dirName[dirName.size() - 1] == PathDiv)

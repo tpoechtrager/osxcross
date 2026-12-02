@@ -92,6 +92,7 @@ LIB_SRCS = \
   tools/response-file.cpp \
   tools/build-config.cpp \
   tools/toolchain.cpp \
+  tools/sdk.cpp \
   target.cpp \
   programs/argument-parser.cpp
 

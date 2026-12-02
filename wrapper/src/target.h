@@ -28,66 +28,18 @@
 #include "tools/tools.h"
 #include "tools/build-config.h"
 #include "tools/toolchain.h"
+#include "tools/sdk.h"
 
 namespace target {
 
 using namespace tools;
 using namespace buildconfig;
 using namespace toolchain;
+using namespace sdk;
 
 //
 // Target
 //
-
-// Information about an SDK, such as its path and version.
-struct SDKInfo {
-public:
-  SDKInfo() : from() {}
-
-  // Where a value of the SDK comes from, for the debug output.
-  enum class From {
-    UNKNOWN_FROM,   // not set
-    SETTINGS_JSON,  // SDKSettings.json
-    SETTINGS_PLIST, // SDKSettings.plist
-    DIRECTORY_NAME, // the SDK directory name, e.g. MacOSX10.13.sdk
-    SDK_VERSION     // derived from the SDK version, e.g. 10.13.99
-  };
-
-  // Where a value of the SDK comes from, as text for the debug output.
-  static const char *getValueSource(From from);
-
-private:
-  // A value together with where it comes from. It is a T, so it is read
-  // like one. Only Target::readSDKInfo() sets it, and always together
-  // with its source.
-  template <typename T> struct Value : T {
-    From from = From::UNKNOWN_FROM;
-
-  private:
-    friend struct Target;
-
-    void set(const T &value, From valueFrom) {
-      T::operator=(value);
-      from = valueFrom;
-    }
-  };
-
-public:
-  std::string path;              // the SDK directory
-  const char *from;              // where it comes from: the option, such
-                                 // as "-sdk", "SDKROOT",
-                                 // "OSXCROSS_SDKROOT" or "OSXCross" for an
-                                 // SDK in OSXCross' SDK directory
-  Value<OSVersion> version;      // its macOS version; 0.0: unknown
-  // The deployment targets it accepts, 12.0 and 27.3.99 for SDK 27.3. The
-  // minimum is 0.0 if the SDK states none. The maximum is version with the
-  // patch level raised to 99 if the SDK states none; 0.0 if version is
-  // unknown.
-  Value<OSVersion> minDeploymentTarget;
-  Value<OSVersion> maxDeploymentTarget;
-  Value<std::string> displayName;   // "macOS 15.4"
-  Value<std::string> canonicalName; // "macosx15.4", as for xcrun -sdk
-};
 
 struct Target {
   Target();
@@ -132,37 +84,8 @@ struct Target {
   std::vector<SDKSource>
   compilerSDKSources(std::vector<SDKSource> extra = {}) const;
 
-  // Read the SDK in the directory path; from says where path comes from (see
-  // SDKInfo::from). It need not be the SDK in use: xcodebuild -showsdks, for
-  // example, needs every SDK.
-  //
-  // The version comes from the SDK's SDKSettings.json; without one, from
-  // SDKSettings.plist, and without that, from the name of the directory
-  // (15.4 for MacOSX15.4.sdk; 0.0 if the name has none). DisplayName and
-  // CanonicalName come from SDKSettings.json as well;
-  // without them, they are made from the version ("macOS 15.4",
-  // "macosx15.4").
-  static SDKInfo readSDKInfo(const std::string &path, const char *from);
-
   // The directory of the installed SDKs: <execDir>/../SDK.
   std::string getSDKDir() const;
-
-  // The macOS version in the name of an SDK directory, for SDKs without
-  // SDKSettings.json: 15.4 for "/path/to/MacOSX15.4.sdk"; 0.0 if the name
-  // does not start with "MacOSX".
-  static OSVersion parseSDKVersionFromDirName(std::string sdkPath);
-
-  // The version in an SDK name as given to xcrun -sdk: 15.4 for
-  // "macosx15.4", 11.0 for "macosx11". ".internal" may follow the version,
-  // an extension of OSXCross. 0.0 if value is no such name.
-  static OSVersion parseSDKName(const std::string &value);
-
-  // Finds the installed SDK with a name such as "macosx15.4", as xcrun -sdk
-  // does, and returns its directory; an empty string if there is none. Only
-  // the MacOSX*.sdk directories in getSDKDir() count. If several of them
-  // hold the SDK, the one named after its version, such as MacOSX15.4.sdk,
-  // wins over another, such as MacOSX15.sdk.
-  std::string findSDKByName(const std::string &name) const;
 
   // Determine the SDK in use, sdk. The first of sources that gives one wins
   // (see SDKSource), else the default SDK:
