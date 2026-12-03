@@ -63,6 +63,30 @@ Exceptions:
 - New files start with the license header of the other files, with the
   year the file was created.
 
+## Order
+
+- New functions, members and variables go next to the ones they belong
+  with, not at the end of a file, a struct or a list. For example, a
+  helper for the SDK directory goes next to the SDK functions that use it.
+- Small helpers that the other functions of a block build on, such as
+  `getSDKDir()`, go at the start of that block.
+- The definitions in a `.cpp` file are in the same order as the
+  declarations in its `.h` file.
+
+## Clang and GCC
+
+- Test the compiler with `isClang()` or `isGCC()`. Never write
+  `!isClang()` to mean GCC or `!isGCC()` to mean Clang.
+
+## Option tables
+
+When you add an option to the wrapper's own table in `src/main.cpp` or
+remove one from it, regenerate
+`src/upstream-compiler-option-tables/options.cpp` with `generate.py` in
+the same commit. An option may be in only one table, so the script leaves
+the wrapper's own options out of the Clang and GCC tables. Use the sources
+of the Clang and GCC versions named at the top of `options.cpp`.
+
 ## Language and platforms
 
 - The wrapper is built with `-std=c++0x`; do not use newer language or
