@@ -2,6 +2,12 @@
 
 All notable changes to OSXCross, newest first.
 
+## v3.2.2
+
+### Added
+
+- `osxcross-macports` supports macOS 27. MacPorts no longer has x86_64 packages for macOS 27.
+
 ## v3.2.1
 
 ### Added

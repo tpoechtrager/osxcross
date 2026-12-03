@@ -114,6 +114,7 @@ case $MACOSX_DEPLOYMENT_TARGET in
   14|14.* ) OSXVERSION="darwin_23"; UNIVERSAL_ARCHS="x86_64-arm64" ;;
   15|15.* ) OSXVERSION="darwin_24"; UNIVERSAL_ARCHS="x86_64-arm64" ;;
   26|26.* ) OSXVERSION="darwin_25"; UNIVERSAL_ARCHS="x86_64-arm64" ;;
+  27|27.* ) OSXVERSION="darwin_27"; UNIVERSAL_ARCHS="arm64" ;;
     * ) unsupportedDepTarget ;;
 esac
 
