@@ -10,8 +10,8 @@ For example, SDK 27.x with the `llvm` flavor needs `ld64.lld` 23.1.3 or later.
 
 | Variant | Script | Use |
 | --- | --- | --- |
-| Upstream LLVM/Clang | `build_clang.sh` | Builds a tagged release of [llvm-project](https://github.com/llvm/llvm-project).<br>Use it unless you have a reason for Apple Clang. |
-| Apple Clang | `build_apple_clang.sh` | Builds a branch of Apple's fork ([swiftlang/llvm-project](https://github.com/swiftlang/llvm-project), [apple/llvm-project](https://github.com/apple/llvm-project) for older versions).<br>Use it only if you want to be closer to the Clang of Xcode. |
+| Upstream LLVM/Clang | [`build_clang.sh`](#upstream-llvmclang) | Builds a tagged release of [llvm-project](https://github.com/llvm/llvm-project).<br>Use it unless you have a reason for Apple Clang. |
+| Apple Clang | [`build_apple_clang.sh`](#apple-clang) | Builds a branch of Apple's fork ([swiftlang/llvm-project](https://github.com/swiftlang/llvm-project), [apple/llvm-project](https://github.com/apple/llvm-project) for older versions).<br>Use it only if you want to be closer to the Clang of Xcode. |
 
 For OSXCross, upstream Clang has no disadvantage: the wrapper adds the target, the SDK and the  
 deployment target itself. Both scripts take the same variables (see below) and install the same way.
@@ -35,7 +35,7 @@ Without `ENABLE_CLANG_INSTALL`, the script only builds. At the end it prints the
 (`build/clang-<version>/build_stage2`), where `make install` installs into `INSTALLPREFIX`.
 
 OSXCross uses the first `clang` in `PATH`, so put the new `bin` directory in front before you run  
-`./build.sh`.
+[`./build.sh`](osxcross.md#build-and-install).
 
 ## Apple Clang
 

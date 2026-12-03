@@ -80,7 +80,8 @@ The [OSXCross Open SDK](https://github.com/tpoechtrager/osxcross-open-sdk) is a 
 
 - C, C++ (with `libc++`), Objective-C without `Foundation`, Swift without `Foundation` and Fortran (with GCC),  
   for x86_64 and arm64.
-- Build GCC: `build_gcc.sh` builds completely with it, with C, C++ and Fortran for x86_64 and arm64.
+- Build GCC: [`build_gcc.sh`](gcc.md) builds completely with it, with C, C++ and Fortran for x86_64  
+  and arm64.
 - The C library, POSIX, Mach, `pthreads`, `libdispatch` and blocks.
 - The libraries of `/usr/lib`: `zlib`, `bzip2`, `expat`, `libffi`, `libedit`, `libxml2`, `libxslt`, `sqlite3`,  
   `liblzma`, `libcurl`, `libarchive`, `libpcap`, `OpenPAM`, `ncurses`, `libiconv`, `libresolv`, `CommonCrypto`,  

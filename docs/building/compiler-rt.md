@@ -1,117 +1,94 @@
-## COMPILER-RT ##
+# Building compiler-rt
 
-### WHAT IS COMPILER-RT? ###
+[compiler-rt](https://compiler-rt.llvm.org) is the runtime library of Clang.
 
-Please see http://compiler-rt.llvm.org.
+Clang links it automatically when a program needs it, for example for `__builtin_available` or  
+`-fsanitize=address`.
 
-### INSTALLATION: ###
+To build compiler-rt for macOS targets, run [`build_compiler_rt.sh`](#build-and-install).
 
-Ensure you have finished `build.sh`,
+The script needs a finished [`./build.sh`](osxcross.md#build-and-install), `git` and `cmake`.  
+It does not run on macOS hosts.
 
-then run: `./build_compiler_rt.sh`.
+## Build and install
 
-By default, installation steps for compiler-rt will be printed to the terminal
-to run manually, but you can automate the installation process by defining
-`ENABLE_COMPILER_RT_INSTALL`.
+```sh
+./build_compiler_rt.sh
+```
 
-You can verify compiler-rt is working by invoking the following command:
+The script uses the first `clang` in `PATH` and clones the matching branch of  
+[llvm-project](https://github.com/llvm/llvm-project): `release/<major>.x`, or `main` for a
+development version of Clang.  
 
-    echo "int main(void){return 0;}" | xcrun clang -xc -o/dev/null -v - 2>&1 | \
-      grep "libclang_rt" 1>/dev/null && echo "Success"
+It builds every architecture of your OSXCross installation.
 
-If you see "Success", then everything went well.
+It installs into the resource directory of that Clang (`lib/clang/<major>/lib/darwin` and  
+`lib/clang/<major>/include/sanitizer`). If it cannot write there, for example for a Clang in `/usr`,  
+it prints the commands to run with `sudo` instead.
 
-### USAGE: ###
+After upgrading or replacing Clang, run the script again to install the matching runtimes.
 
-You do not need to do anything, clang's doing the job for you.
+## Variables
 
-However, `-fsanitize=address` is a bit annoying because the address sanitizer library is linked  
-dynamically, and thus requires you to copy the ASAN runtime library onto the target system. 
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `ENABLE_COMPILER_RT_INSTALL=1` | not set | Install even if the script would print the commands. |
+| `DISABLE_PARALLEL_ARCH_BUILD=1` | not set | Build the architectures one after another. |
+| `JOBS=<num>` | number of CPUs | Parallel jobs. |
+| `OCDEBUG=1` | not set | Show the full build commands. |
 
-\[See [debugging](../using/debugging.md) in how to get a backtrace with line numbers and symbol names]
+## Check the installation
 
-The following example illustrates how to achieve this:
+Check that Clang finds the macOS builtins archive and that it contains your target architecture.
 
-    # Example source code.
-    $ cat test.c
-    #include <stdlib.h>
-    #include <string.h>
-    #include <stdio.h>
+```sh
+runtime=$(arm64-apple-darwinXX-clang -print-file-name=libclang_rt.osx.a)
+arm64-apple-darwinXX-lipo -info "$runtime"
+```
 
-    int main(void) {
-      char buf[2];
-      strcpy(buf, "Hello World"); /* Buffer overflow. */
-      puts(buf);
-      return 0;
-    }
+## Sanitizers
 
-    # Compile the source file.
-    $ o64-clang test.c -fsanitize=address -o test
+Clang supports the sanitizers below on macOS for arm64 and x86_64.  
+The exact set depends on the Clang version and SDK.
 
-    # Ensure the ASAN library is linked in.
-    $ xcrun otool -L test
-    test:
-            /usr/lib/libstdc++.6.dylib (compatibility version 7.0.0, current version 104.1.0) # ASAN dep.
-            @rpath/libclang_rt.asan_osx_dynamic.dylib (compatibility version 0.0.0, current version 0.0.0)
-            /usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1213.0.0)
+| Sanitizer | Clang option |
+| --- | --- |
+| AddressSanitizer | `-fsanitize=address` |
+| LeakSanitizer | `-fsanitize=leak` |
+| ThreadSanitizer | `-fsanitize=thread` |
+| UndefinedBehaviorSanitizer | `-fsanitize=undefined` |
+| RealtimeSanitizer | `-fsanitize=realtime` |
+| TypeSanitizer | `-fsanitize=type` |
 
-    # Copy 'test' and 'libclang_rt.asan_osx_dynamic.dylib' onto the target system.
+Use the sanitizer option when compiling and linking. To see which runtime a binary loads, use  
+`arm64-apple-darwinXX-otool -L`.
 
-    # You can find the ASAN library path easily with this one-liner:
-    $ echo "int main(void){return 0;}" | xcrun clang -fsanitize=address -xc -o/dev/null -v - 2>&1 | \
-      tr ' ' '\n' | grep libclang_rt.asan_osx_dynamic.dylib
-    [...]/bin/../lib/clang/3.6.2/lib/darwin/libclang_rt.asan_osx_dynamic.dylib
+### AddressSanitizer example
 
-    # Run ./test on the target system:
-    $ DYLD_LIBRARY_PATH=. ./test
-    =================================================================
-    ==410==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7fff58c3ec72 at pc [...]
-    WRITE of size 12 at 0x7fff58c3ec72 thread T0
-        #0 0x1070029ac  ([...]/tmp/libclang_rt.asan_osx_dynamic.dylib+0x3a9ac)
-        #1 0x106fc1d3a  ([...]/tmp/./test+0x100000d3a)
-        #2 0x106fc1bd3  ([...]/tmp/./test+0x100000bd3)
-        #3 0x0  (<unknown module>)
+Build a test program with a heap buffer overflow and copy the matching ASan runtime alongside it.
 
-    Address 0x7fff58c3ec72 is located in stack of thread T0 at offset 50 in frame
-        #0 0x106fc1bef  ([...]/tmp/./test+0x100000bef)
+```sh
+cat > test.c <<'EOF'
+#include <stdlib.h>
+int main(int argc, char **argv) {
+  int *a = malloc(4 * sizeof(int));
+  a[argc + 3] = 0; /* Heap buffer overflow. */
+  free(a);
+  return 0;
+}
+EOF
 
-      This frame has 2 object(s):
-        [32, 36) ''
-        [48, 50) 'buf' <== Memory access at offset 50 overflows this variable
-    HINT: this may be a false positive if your program uses some custom stack unwind mechanism or swapcontext
-          (longjmp and C++ exceptions *are* supported)
-    Shadow bytes around the buggy address:
-      0x1fffeb187d30: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187d40: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187d50: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187d60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187d70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-    =>0x1fffeb187d80: 00 00 00 00 00 00 00 00 f1 f1 f1 f1 04 f2[02]f3
-      0x1fffeb187d90: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187da0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187db0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187dc0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-      0x1fffeb187dd0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
-    Shadow byte legend (one shadow byte represents 8 application bytes):
-      Addressable:           00
-      Partially addressable: 01 02 03 04 05 06 07 
-      Heap left redzone:       fa
-      Heap right redzone:      fb
-      Freed heap region:       fd
-      Stack left redzone:      f1
-      Stack mid redzone:       f2
-      Stack right redzone:     f3
-      Stack partial redzone:   f4
-      Stack after return:      f5
-      Stack use after scope:   f8
-      Global redzone:          f9
-      Global init order:       f6
-      Poisoned by user:        f7
-      Container overflow:      fc
-      Array cookie:            ac
-      Intra object redzone:    bb
-      ASan internal:           fe
-      Left alloca redzone:     ca
-      Right alloca redzone:    cb
-    ==410==ABORTING
+arm64-apple-darwinXX-clang -fsanitize=address -g test.c -o test
+runtime=$(arm64-apple-darwinXX-clang -print-file-name=libclang_rt.asan_osx_dynamic.dylib)
+cp "$runtime" .
+```
 
+Copy `test` and `libclang_rt.asan_osx_dynamic.dylib` into the same directory on the Mac and run  
+`./test`. Clang adds `@executable_path` to the runtime search path, so the executable can find  
+the library next to it.
+
+```text
+==1234==ERROR: AddressSanitizer: heap-buffer-overflow on address [...]
+```
+
+See [debugging](../using/debugging.md) for backtraces with file names and line numbers.

@@ -1,6 +1,7 @@
 # OSXCross Build Dependencies
 
-This document lists the dependencies required to build the main OSXCross toolchain with `build.sh`.  
+This document lists the dependencies required to build the main OSXCross toolchain with
+[`build.sh`](osxcross.md#build-and-install).  
 Dependency names are distribution-independent; `(dev)` denotes development headers and libraries.
 
 ## Stable and latest build flavor
@@ -52,9 +53,8 @@ for all build flavors, including the optional packages:
 sudo tools/get_dependencies.sh
 ```
 
-The dependency helper does not install the build dependencies required by
-`build_clang.sh` or `build_gcc.sh`. Install these dependencies manually before
-running either script; see their respective README files for details.
+The dependency helper does not install the build dependencies required by [`build_clang.sh`](clang.md)  
+or [`build_gcc.sh`](gcc.md). Install those dependencies before running either script.
 
 The following systems are detected automatically:
 

@@ -1,151 +1,82 @@
-## OSXCROSS-MACPORTS ##
+# MacPorts packages
 
-`osxcross-macports` is a small "package manager" for 16.000+ binary MacPorts packages.
+`osxcross-macports` is a small package manager for the binary packages of MacPorts. It downloads  
+libraries such as libpng or freetype with their dependencies, so you do not have to build them for  
+macOS yourself. The packages are installed into `<target>/macports/pkgs`.
 
-Packages are installed to `target/macports/pkgs`.
+`osxcross-mp` and `omp` are short names for `osxcross-macports`.
 
-### DEPENDENCIES: ###
+## Requirements and setup
 
-`bash`, `wget` and `openssl`
+It needs:
 
-Also ensure that you are using the 10.6 SDK (or later).
+- `bash`
+- `curl` or `wget`
+- the commands `openssl`, `bzip2`, `tar` and `rev`
+- `gsort` (GNU `sort`) on BSD
 
-### INSTALLATION: ###
+Set `MACOSX_DEPLOYMENT_TARGET` before every call. The script exits without it. The value selects  
+the MacPorts platform and the architecture of the packages:
 
-Run OSXCross' `./build.sh`, then you should have `osxcross-macports` in PATH.
+- 10.6 to 10.16: x86_64 packages
+- 11 to 15, 26 and 27: arm64 packages
 
-**Setting up osxcross-macports:**
+MacPorts has no packages for 10.5 and older. Any other value ends with "unsupported deployment  
+target".
 
-MacPorts doesn't support 10.5 anymore, so we need to change OSXCross'  
-default target to 10.6 (better 10.7, or later).
+## Commands
 
-To achive this, add the following to your bashrc (or similar):
+- `install <pkg>...` installs the packages and their dependencies.
+- `search <text>` prints the names of matching packages.
+- `upgrade` reinstalls the latest version of every installed package.
+- `update-cache` updates the search index.
+- `clear-cache` removes the downloads and the search index.
+- `remove-dylibs` removes all `.dylib` files, which is useful for static linking.
+- `fake-install <pkg>...` marks packages as installed without installing them. Use it for  
+  dependencies that do not exist as packages.
 
-`export MACOSX_DEPLOYMENT_TARGET=10.7`
+There is no uninstall command. Remove `<target>/macports` and install the other packages again.
 
-Then run `osxcross-macports <cmd>`.
+Installed packages are recorded by name. A package that is installed for one architecture is  
+skipped for another, so remove `<target>/macports` before you switch the architecture.
 
-### THINGS YOU SHOULD KNOW: ###
+Only one call runs at a time. If a call was killed, remove `/tmp/osxcross-macports-lock` by hand.
 
-**shortcuts:**
+## Options
 
-`osxcross-mp`, `omp`
+- `-v`, `--verbose` prints more messages. `-v=2` also traces the script.
+- `-s`, `--static` removes the `.dylib` files of the packages it installs, so that programs link  
+  the static libraries. The dylibs have `/opt/local/lib` as their install name, which a Mac  
+  without MacPorts does not have.
+- `-c <lib>`, `--cflags <lib>` and `-l <lib>`, `--ldflags <lib>` print the flags of a library, as  
+  `pkg-config` does.
+- `-x86_64`, `-arm64`, `-32` (i386) and `-universal` select another architecture than the one of  
+  the deployment target.
+- `-sm`, `--select-mirror` selects a mirror.
+- `-h`, `--help` prints a note about this page.
 
-\--
+## Downloads
 
-**pkg-config:**
+The first call asks for a mirror. With `UNATTENDED=1` it takes the first one. If a mirror fails,  
+the script tries the others. `OSXCROSS_MACPORTS_MIRROR=<url>` uses only that mirror.
 
-OSXCross' `pkg-config` (`<arch>-apple-darwinXX-pkg-config`)  
-is automatically aware of MacPorts packages.  
+The script checks the MacPorts public key and the signature of every package. It stops with an  
+error if one does not verify.
 
-If you want `pkg-config` to be unaware of MacPorts packages  
-(for whatever reason), do the following:
+## Using the packages
 
-`export OSXCROSS_PKG_CONFIG_NO_MP_INC=1`
+- `x86_64-apple-darwinXX-pkg-config` and `arm64-apple-darwinXX-pkg-config` find the installed  
+  packages. `OSXCROSS_PKG_CONFIG_NO_MP_INC=1` turns this off. See [pkg-config.md](pkg-config.md).
+- With `OSXCROSS_MP_INC=1`, the compiler wrapper adds the include, library and framework  
+  directories of the packages: `-isystem`, `-L` and `-iframework` for  
+  `<macports>/pkgs/opt/local/{include,lib,Library/Frameworks}`.  
+  Your own `-I`, `-L` and `-F` options take precedence.
+- CMake finds the packages as well. See [cmake.md](cmake.md).
 
-\--
-
-**automatic compiler includes:**
-
-You can set up automatic compiler includes (`-I / -L / -F`) by doing the
-following:
-
-`export OSXCROSS_MP_INC=1`
-
-\--
-
-**verbose messages:**
-
-Can be enabled by adding '-v' or '--verbose'.
-
-\--
-
-**upgrading packages:**
-
-Run `osxcross-macports upgrade`.
-
-This will simply re-install the latest  version of all your installed packages.
-
-**listing all available packages:**
-
-`osxcross-macports search $`
-
-### COMMANDS: ###
-
-osxcross-macports [...]
-
-  * install &lt;pkg1&gt; [&lt;pkg2&gt; [...]]
-     * Install <package name> and its deps.
-
-  * search &lt;pkg&gt;
-     * Prints a list of matching package names.
-
-  * update-cache
-     * Updates the search index cache.
-
-  * clear-cache
-     * Clears the download and search cache.
-
-  * remove-dylibs
-     * Removes all \*.dylib (useful for static linking).
-
-  * upgrade
-     * Reinstalls the latest version of every package.
-
-  * select-mirror
-     * Switch to a different mirror.
-
-Useful flags:
-
-  * '-v', '--verbose':
-     * Print verbose messages.
-
-  * '-v=2', '--verbose=2':
-     * Print more verbose messages.
-
-  * '-s', '--static':
-     * Install static libraries only.
-
-  * '-c', '--cflags' &lt;lib&gt;:
-     * Shows cflags for &lt;lib&gt; (same as pkg-config).
-
-  * '-l', '--ldflags' &lt;lib&gt;:
-     * Shows ldflags for &lt;lib&gt; (same as pkg-config).
-
-Uninstalling is not supported (and probably never will be).
-
-However, you can remove packages by hand. A simpler (and cleaner) way would  
-be to remove the whole macports directory (target/macports) and to reinstall  
-all other packages again.
-
-### USAGE EXAMPLES: ###
-
-library installation:
-
-    $ osxcross-macports install libsdl2
-    searching package libsdl2 ...
-    downloading libsdl2-2.0.3_0.darwin_11.x86_64.tbz2 ...
-    installing libsdl2 ...
-    installed libsdl2
-
-print library flags (osxcross-macports):
-
-    $ osxcross-macports --cflags sdl2
-    -D_THREAD_SAFE -I/data/development/osxcross/target/bin/../macports/pkgs/opt/local/include/SDL2 
-
-    $ osxcross-macports --ldflags sdl2
-    -L/data/development/osxcross/target/bin/../macports/pkgs/opt/local/lib -lSDL2
-
-print library flags (pkg-config):
-
-    $ x86_64-apple-darwinXX-pkg-config --cflags sdl2
-    -D_THREAD_SAFE -I/data/development/osxcross/target/bin/../macports/pkgs/opt/local/include/SDL2 
-
-    $ x86_64-apple-darwinXX-pkg-config --libs sdl2
-    -L/data/development/osxcross/target/bin/../macports/pkgs/opt/local/lib -lSDL2
-
-automatic includes:
-
-    OSXCROSS_MP_INC=1 o64-clang file.c -lSDL2
-
-    OSXCROSS_MP_INC=1 make [...]
+```sh
+MACOSX_DEPLOYMENT_TARGET=11.0 osxcross-macports install libpng
+MACOSX_DEPLOYMENT_TARGET=11.0 osxcross-macports --cflags libpng
+arm64-apple-darwinXX-pkg-config --cflags --libs libpng
+OSXCROSS_MP_INC=1 arm64-apple-darwinXX-clang test.c -lpng -o test
+OSXCROSS_MP_INC=1 make
+```

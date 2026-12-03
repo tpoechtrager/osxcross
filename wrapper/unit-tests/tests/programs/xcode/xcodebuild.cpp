@@ -353,6 +353,7 @@ TEST("a key without -version prints the help and fails") {
   const Run run = inst.run("xcodebuild", {"Path"});
   CHECK_EQ(run.proc.exitCode, 1);
   CHECK_CONTAINS(run.proc.err, "are supported by this stub tool");
+  CHECK_CONTAINS(run.proc.err, "docs/using/toolchain.md#xcodebuild");
 }
 
 TEST("-help and -usage print the help") {
@@ -362,7 +363,10 @@ TEST("-help and -usage print the help") {
     const Run run = inst.run("xcodebuild", {option});
     CHECK_EQ(run.proc.exitCode, 0);
     CHECK_EQ(run.proc.out, "");
+    CHECK_CONTAINS(run.proc.err,
+                   "OSXCross xcodebuild, a stub for Apple's xcodebuild.");
     CHECK_CONTAINS(run.proc.err, "are supported by this stub tool");
+    CHECK_CONTAINS(run.proc.err, "docs/using/toolchain.md#xcodebuild");
   }
 }
 

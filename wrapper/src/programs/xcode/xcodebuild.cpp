@@ -57,8 +57,11 @@ void printXcodeVersion() {
 }
 
 int help(Target &, char **) {
-  std::cerr << "Only '-version [-sdk <sdk>] [<key>...]' and '-license check' "
-               "are supported by this stub tool" << std::endl;
+  std::cerr << "OSXCross xcodebuild, a stub for Apple's xcodebuild.\n"
+               "Only '-version [-sdk <sdk>] [<key>...]' and '-license check' "
+               "are supported by this stub tool\n"
+               "https://github.com/tpoechtrager/osxcross/blob/master/docs/"
+               "using/toolchain.md#xcodebuild" << std::endl;
   return 0;
 }
 

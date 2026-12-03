@@ -121,8 +121,12 @@ bool getToolPath(Target &target, std::string &toolPath, std::string tool) {
 }
 
 int help(Target &, char **) {
-  std::cerr << "https://developer.apple.com/library/mac/documentation/Darwin/"
-               "Reference/ManPages/man1/xcrun.1.html" << std::endl;
+  std::cerr << "OSXCross xcrun, a stand-in for Apple's xcrun.\n"
+               "https://github.com/tpoechtrager/osxcross/blob/master/docs/"
+               "using/toolchain.md#xcrun\n"
+               "Apple's manual: https://developer.apple.com/library/mac/"
+               "documentation/Darwin/Reference/ManPages/man1/xcrun.1.html"
+            << std::endl;
   return 0;
 }
 

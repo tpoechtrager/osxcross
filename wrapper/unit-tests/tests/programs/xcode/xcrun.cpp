@@ -410,6 +410,8 @@ TEST("without arguments it prints the help and fails") {
   const Run run = inst.run("xcrun", StringVector());
   CHECK_EQ(run.proc.exitCode, UsageError);
   CHECK_EQ(run.proc.out, "");
+  CHECK_CONTAINS(run.proc.err, "OSXCross xcrun, a stand-in for Apple's xcrun.");
+  CHECK_CONTAINS(run.proc.err, "docs/using/toolchain.md#xcrun");
   CHECK_CONTAINS(run.proc.err, "xcrun.1.html");
 }
 
@@ -447,6 +449,7 @@ TEST("--version and -h need no SDK") {
   const Run help = inst.run("xcrun", {"-h"});
   CHECK_EQ(help.proc.exitCode, 0);
   CHECK_EQ(help.proc.out, "");
+  CHECK_CONTAINS(help.proc.err, "docs/using/toolchain.md#xcrun");
   CHECK_CONTAINS(help.proc.err, "xcrun.1.html");
   CHECK_EQ(inst.run("xcrun", {"--help"}).proc.exitCode, 0);
   CHECK_EQ(inst.run("xcrun", {"-version"}).proc.out, "xcrun version: 0.\n");

@@ -10,7 +10,16 @@ All notable changes to OSXCross, newest first.
 
 ### Changed
 
+- The user documentation was rewritten and updated to the current behavior.  
+  New pages:  
+   - [`docs/building/osxcross.md`](docs/building/osxcross.md)
+   - [`docs/using/toolchain.md`](docs/using/toolchain.md)
+   - [`docs/using/wrapper.md`](docs/using/wrapper.md)
 - `build_compiler_rt.sh` prints an error on macOS hosts instead of exiting without a message.
+- wrapper: `xcrun`: `-h`, `--help` and a call without arguments now name OSXCross's `xcrun` and  
+  link to its documentation, besides Apple's manual page.
+- wrapper: `xcodebuild`: `-help`, `-usage` and a call without an action now name OSXCross's  
+  stub and link to its documentation.
 
 ## v3.2.1
 

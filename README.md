@@ -1,9 +1,12 @@
-
-## macOS Cross-Toolchain for Linux and \*BSD
+# macOS Cross-Toolchain for Linux and \*BSD
 
 See [CHANGELOG.md](CHANGELOG.md) for changes in each version.
 
-### OSXCross build flavors
+## What is OSXCross
+
+**OSXCross** provides a macOS cross-compilation toolchain.
+
+## Build flavors
 
 OSXCross provides three build flavors:
 
@@ -24,114 +27,42 @@ OSXCross provides three build flavors:
 * Supports `arm64`, `arm64e`, and `x86_64` targets. It does not support `i386` or `x86_64h`.
 * Can optionally use `cctools lipo` instead of `llvm-lipo` for improved compatibility.
 
----
-
-### What is OSXCross
-
-**OSXCross** provides a macOS cross-compilation toolchain.
-
-### Supported OSes and architectures
+## Supported OSes and architectures
 
 - **Host OSes**: Linux, *BSD
 - **Host architectures**: x86, x86\_64, ARM, AArch64/arm64
-- **Target architectures**: arm64, arm64e, x86\_64, i386
+- **Target architectures**: arm64, arm64e, x86\_64, x86\_64h, i386
 
----
+## How it works
 
-### How It Works
-
-OSXCross combines a host compiler, a packaged macOS SDK, Darwin-compatible
+OSXCross combines a host compiler, a packaged macOS SDK, Darwin-compatible  
 binary utilities, and a compiler wrapper into a cross-compilation toolchain.
 
 The selected build flavor determines which binary utilities and linker are used:
 
 - The `stable` and `latest` flavors build
-  [cctools-port](https://github.com/tpoechtrager/cctools-port), including tools
+  [cctools-port](https://github.com/tpoechtrager/cctools-port), including tools  
   such as `ar`, `lipo`, and `otool`, together with the `ld64` linker.
-- The `llvm` flavor uses the corresponding LLVM tools and `ld64.lld`. It can
-  optionally build `cctools lipo` as a compatibility replacement for `llvm-lipo`.
+- The `llvm` flavor uses the corresponding LLVM tools and `ld64.lld`.  
+  It can optionally build `cctools lipo` as a compatibility replacement for `llvm-lipo`.
 
-During `./build.sh`, the SDK is installed into the target directory, the tools
-and dependencies required by the selected flavor are prepared, and the OSXCross
-wrapper is compiled. The installed target-prefixed commands configure the target
-triple, SDK sysroot, deployment target, and linker for macOS automatically.
+[`./build.sh`](docs/building/osxcross.md#build-and-install) installs the macOS SDK,
+prepares the tools and dependencies for the  
+selected build flavor, and compiles the OSXCross wrapper.
+
+When you run a target-prefixed compiler command (such as `arm64-apple-darwinXX-clang`),  
+the wrapper sets the target triple, SDK sysroot, deployment target and linker for macOS.
+
 
 Additional scripts can build optional compiler and runtime components:
 
-- [Current upstream LLVM/Clang and LLD](docs/building/clang.md)
-  (`./build_clang.sh`)
-- [Apple Clang](docs/building/clang.md)
-  (`./build_apple_clang.sh`)
-- [Vanilla GCC for x86_64, with i386 multilib where supported](docs/building/gcc.md)
-  (`./build_gcc.sh`)
-- [An experimental Darwin GCC fork for ARM64 and x86_64](docs/building/gcc.md)
-  (`./build_gcc_with_arm64_support.sh`)
-- The [compiler-rt runtime library](docs/building/compiler-rt.md) (`./build_compiler_rt.sh`)
+- [`./build_clang.sh`](docs/building/clang.md#upstream-llvmclang) builds upstream LLVM/Clang and LLD.
+- [`./build_apple_clang.sh`](docs/building/clang.md#apple-clang) builds Apple Clang.
+- [`./build_gcc.sh`](docs/building/gcc.md#build-vanilla-gcc-x86_64-with-i386-multilib-where-supported) builds vanilla GCC for x86_64, with i386 multilib where supported.
+- [`./build_gcc_with_arm64_support.sh`](docs/building/gcc.md#build-the-arm64-darwin-gcc-fork) builds an experimental Darwin GCC fork for ARM64 and x86_64.
+- [`./build_compiler_rt.sh`](docs/building/compiler-rt.md) builds the compiler-rt runtime library.
 
----
-
-### Package Manager
-
-A minimal MacPorts package manager is included.
-See [docs/using/macports.md](docs/using/macports.md).
-
----
-
-### CMake
-
-For CMake projects, OSXCross provides architecture- and compiler-specific 
-launchers together with an installed toolchain file.  
-See [docs/using/cmake.md](docs/using/cmake.md) for setup, compiler selection, universal
-binaries, package discovery, and complete examples.
-
----
-
-### Installation
-
-#### Prerequisites
-
-1. [Generate the SDK](docs/building/sdk.md) or use the [OSXCross Open SDK](docs/building/sdk.md#osxcross-open-sdk), and place the archive in the `tarballs/` directory.
-
-2. Install the OSXCross build dependencies:
-
-   See [docs/building/dependencies.md](docs/building/dependencies.md) for required and optional dependencies,  
-   Debian/Ubuntu installation commands, and the systems supported by `tools/get_dependencies.sh`.
-
-3. Optionally, build a recent version of Clang and LLD:
-
-   See [docs/building/clang.md](docs/building/clang.md) for dependencies and instructions for building  
-   upstream LLVM/Clang or Apple Clang.
-
-#### Build OSXCross
-
-By default, the OSXCross toolchain is installed in `<current-directory>/target`.
-
-`./build.sh` prompts you to select a build flavor. Press Enter to use the default `stable` flavor.  
-Set `BUILD_FLAVOR` to `stable`, `latest`, or `llvm` to select a flavor without prompting.
-
-When `UNATTENDED=1` is set, the specified `BUILD_FLAVOR` is used.  
-If no flavor is specified, `stable` is selected automatically.
-
-Use `TARGET_DIR` to specify a different installation directory.  
-Use `ENABLE_ARCHS` to restrict the build to a supported set of architectures, for example `"arm64 x86_64"`.
-
-```sh
-./build.sh
-BUILD_FLAVOR=llvm ./build.sh
-UNATTENDED=1 BUILD_FLAVOR=latest ./build.sh
-TARGET_DIR=/usr/local/osxcross DEFAULT_DEPLOYMENT_TARGET=XX.X ENABLE_ARCHS="<ARCHS>" ./build.sh
-```
-
-Add `<target>/bin` to your `PATH` after installation.
-
-#### Build GCC (Optional)
-
-See [docs/building/gcc.md](docs/building/gcc.md) for dependencies and instructions for  
-building the ARM64 Darwin GCC fork or vanilla GCC.
-
----
-
-### SDK
+## SDK
 
 OSXCross supports two types of SDKs:
 
@@ -140,117 +71,59 @@ OSXCross supports two types of SDKs:
 
 **See [docs/building/sdk.md](docs/building/sdk.md) for instructions on getting an SDK.**
 
----
+## Getting started
 
-### Usage Examples
+- [Read the full build instructions](docs/building/osxcross.md).
 
-#### Compile test.cpp
+### Quick start
 
-- i386: `i386-apple-darwinXX-clang++ test.cpp -O3 -o test` (if your SDK supports `i386`)
-- x86_64: `x86_64-apple-darwinXX-clang++ test.cpp -O3 -o test`
-- arm64: `arm64-apple-darwinXX-clang++ test.cpp -O3 -o test`
-- arm64e: `arm64e-apple-darwinXX-clang++ test.cpp -O3 -o test`
+1. Install the [build dependencies](docs/building/dependencies.md).
+2. Prepare a [macOS SDK](docs/building/sdk.md) and put the archive in `tarballs/`.
+3. Run `./build.sh` from the repository root and press Enter to select the default `stable` flavor.
+4. Add the tools to `PATH` (`export PATH="$PWD/target/bin:$PATH"`).
 
-Or by using xcrun:
+### Hello world
 
-- i386: `xcrun clang++ -arch i386 test.cpp -O3 -o test`
-- x86_64: `xcrun clang++ -arch x86_64 test.cpp -O3 -o test`
-- arm64: `xcrun clang++ -arch arm64 test.cpp -O3 -o test`
-- arm64e: `xcrun clang++ -arch arm64e test.cpp -O3 -o test`
-
-With several SDKs installed, select one by its name, as with Apple's xcrun:
-`xcrun -sdk macosx14.5 clang++ test.cpp -O3 -o test`.
-
-**GCC:** Replace `clang++` with `g++` as needed
-
-Check your target version with `osxcross-conf`, see `TARGET`.
-
-#### Build Makefile project
-
-`xcrun -f clang` prints the path to clang.
+Run `osxcross-conf` and replace `darwinXX` in the command below  
+with the `OSXCROSS_TARGET` value from its output.
 
 ```sh
-make CC=$(xcrun -f clang) CXX=$(xcrun -f clang++)
+printf '%s\n' 'int main(void) { return 0; }' | x86_64-apple-darwinXX-clang -x c - -o hello
+file hello
 ```
 
-#### Build autotools project
+## Documentation
 
-```sh
-CC=x86_64-apple-darwinXX-clang CXX=x86_64-apple-darwinXX-clang++ ./configure --host=x86_64-apple-darwinXX
-```
+### Building
 
-#### libc++ Example (macOS 10.7+ required)
+| Guide | Covers |
+| --- | --- |
+| [docs/building/osxcross.md](docs/building/osxcross.md) | Build flavors, SDK selection and installation options. |
+| [docs/building/dependencies.md](docs/building/dependencies.md) | Required packages and how to install them. |
+| [docs/building/sdk.md](docs/building/sdk.md) | Packaging an Apple SDK or using the [OSXCross Open SDK](https://github.com/tpoechtrager/osxcross-open-sdk/). |
+| [docs/building/gcc.md](docs/building/gcc.md) | Building vanilla GCC or the ARM64 Darwin fork. |
+| [docs/building/compiler-rt.md](docs/building/compiler-rt.md) | Clang runtimes and sanitizers on macOS. |
+| [docs/building/clang.md](docs/building/clang.md) | Building upstream LLVM or Apple Clang for the host. |
 
-```sh
-xcrun clang++ -stdlib=libc++ -std=c++11 test.cpp -o test
-```
+### Using OSXCross
 
-Shortcut:
+| Guide | Covers |
+| --- | --- |
+| [docs/using/toolchain.md](docs/using/toolchain.md) | <ul><li>Clang and GCC with Make, Autotools and CMake</li><li>C++ libraries, LTO and universal binaries</li><li>Deployment targets and SDK selection</li><li>Xcode tools (<code>xcrun</code>, <code>xcodebuild</code>, <code>sw_vers</code>) and MacPorts</li></ul> |
+| [docs/using/wrapper.md](docs/using/wrapper.md) | How OSXCross configures compiler calls and which tools it provides. |
+| [docs/using/cmake.md](docs/using/cmake.md) | Launchers, compiler selection and dependency discovery. |
+| [docs/using/macports.md](docs/using/macports.md) | Installing macOS packages for cross-compilation. |
+| [docs/using/pkg-config.md](docs/using/pkg-config.md) | Finding target packages and configuring search paths. |
+| [docs/using/debugging.md](docs/using/debugging.md) | Inspecting wrapper commands and generating debug symbols. |
 
-```sh
-x86_64-apple-darwinXX-clang++-libc++ -std=c++11 test.cpp -o test
-```
+See [docs/known-bugs.md](docs/known-bugs.md) for known problems and workarounds.
 
-#### LTO Example
+## Legacy branches
 
-```sh
-xcrun clang++ test1.cpp -O3 -flto -c
-xcrun clang++ test2.cpp -O3 -flto -c
-xcrun clang++ -O3 -flto test1.o test2.o -o test
-```
+- [`osxcross-1.1`](https://github.com/tpoechtrager/osxcross/tree/osxcross-1.1) supports the Mac OS X 10.4u and 10.5 SDKs.
+- [`ppc-test`](https://github.com/tpoechtrager/osxcross/tree/ppc-test) supports PowerPC targets.
 
-#### Universal Binary
-
-```sh
-xcrun clang++ test.cpp -O3 -arch x86_64 -arch arm64 -o test
-```
-
-GCC:
-
-```sh
-xcrun g++ -arch x86_64 test.cpp -O3 -o test.x86_64
-xcrun g++ -arch arm64 test.cpp -O3 -o test.arm64
-xcrun lipo -create test.x86_64 test.arm64 -output test
-```
-
----
-
-### Deployment Target
-
-Default:
-* SDK 10.6 – 10.13 → macOS 10.6
-* SDK 10.14 – 12.x → macOS 10.9
-* SDK 13.0 – 26.x → macOS 10.13
-* SDK ≥ 27.0 → macOS 12.0
-
-Can be overriden via:
-
-1. During the build: `DEFAULT_DEPLOYMENT_TARGET=XX.X ./build.sh`.
-2. By passing `-mmacos-version-min=XX.X` to the compiler.
-3. By setting `MACOSX_DEPLOYMENT_TARGET=XX.X` env var.
-
-Note: Deployment target ≥ 10.9 defaults to `libc++`.  
-Can be explicitely overriden by setting the C++ library to `libstdc++` via `-stdlib=libstdc++`.
-
----
-
-### Projects Using OSXCross
-
-- [multiarch/crossbuild](https://github.com/multiarch/crossbuild):  
-  various cross-compilers  
-  (**Systems**: Linux, macOS, Windows, **Archs**: x86\_64,i386, arm, ppc, mips)  
-  in Docker. OSXCross powers the Darwin builds.
-- [Smartmontools](https://www.smartmontools.org)
-
----
-
-### Legacy branches
-
-The `ppc-test` branch is an older OSXCross branch with support for PowerPC targets.
-
----
-
-### License
+## License
 
 - `scripts/wrapper`: GPLv2
 - `cctools/ld64`: APSL 2.0 (legacy)
