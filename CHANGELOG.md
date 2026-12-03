@@ -8,6 +8,10 @@ All notable changes to OSXCross, newest first.
 
 - `osxcross-macports` supports macOS 27. MacPorts no longer has x86_64 packages for macOS 27.
 
+### Changed
+
+- `build_compiler_rt.sh` prints an error on macOS hosts instead of exiting without a message.
+
 ## v3.2.1
 
 ### Added

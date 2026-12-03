@@ -13,6 +13,7 @@ source tools/tools.sh
 eval $(tools/osxcross_conf.sh)
 
 if [ $PLATFORM == "Darwin" ]; then
+  echo "build_compiler_rt.sh does not support macOS hosts." 1>&2
   exit 1
 fi
 
