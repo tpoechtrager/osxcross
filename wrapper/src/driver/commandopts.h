@@ -52,15 +52,25 @@ using namespace tools::toolchain;
 // The options of the command line that the wrapper reads, as the user gave
 // them. parse() fills it; Target::buildCompilerCommand() only reads it.
 struct CommandLine {
+  // A -mmacosx-version-min=<version> or -mtargetos=macos<version>, for all
+  // architectures or, after -Xarch_<arch>, for one.
+  struct VersionMin {
+    Arch arch;            // UNKNOWN_ARCH: all architectures
+    OSVersion version;    // 0: not a version
+    const char *targetOS; // the value of -mtargetos=, such as "macos13";
+                          // nullptr: -mmacosx-version-min=
+  };
+
   //
   // Target
   //
   std::vector<Arch> archs; // -arch, in the given order, each once
   int mArchBits = 0;       // -m32: 32, -m64: 64, the last one counts;
                            // 0: neither
-  OSVersion versionMin;    // -mmacosx-version-min=; 0: not given
-  std::string targetOS;    // -mtargetos=, such as "macos13"; empty: not
-                           // given
+  // -mmacosx-version-min= and -mtargetos=, also after -Xarch_. They are kept
+  // in the given order, because for each architecture the last one that
+  // applies counts.
+  std::vector<VersionMin> versionMins;
   // -target or --target=; its arch is UNKNOWN_ARCH if there is none
   AppleTriple userTriple{Arch::UNKNOWN_ARCH, "", ""};
 

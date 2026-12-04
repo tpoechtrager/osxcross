@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -46,15 +47,29 @@ namespace commandopts {
 
 namespace {
 
-bool versionMin(const ParsedOption &opt) {
-  OSVersion &versionMin = opt.commandLine.versionMin;
-  versionMin = parseOSVersion(opt.val);
+// Returns the version of -mmacosx-version-min=<val>. Warns if val is not
+// written as a version.
+OSVersion parseVersionMin(const char *val) {
+  const OSVersion version = parseOSVersion(val);
 
-  if (!versionMin.matchesString(opt.val))
-    warn << "'-mmacosx-version-min=' (" << versionMin.str()
-         << " != " << opt.val << ")" << warn.endl();
+  if (!version.matchesString(val))
+    warn << "'-mmacosx-version-min=' (" << version.str() << " != " << val
+         << ")" << warn.endl();
 
-  return true;
+  return version;
+}
+
+// Returns the version of -mtargetos=<val>. The wrapper builds for macOS
+// only, so it accepts only macos<version> and macosx<version>. For any
+// other value, it prints an error and returns version 0.
+OSVersion parseTargetOS(const char *val) {
+  const OSVersion version = parseMacOSName(val);
+
+  if (!version.num())
+    err << "'-mtargetos=" << val << "': expected 'macos<version>' or "
+        << "'macosx<version>'" << err.endl();
+
+  return version;
 }
 
 bool arch(const ParsedOption &opt) {
@@ -82,35 +97,6 @@ bool arch(const ParsedOption &opt) {
     // -m16, -mx32
     err << "'" << opt.name << "' is not supported" << err.endl();
     return false;
-  }
-
-  return true;
-}
-
-bool cxxStdlib(const ParsedOption &opt) {
-  if (opt.target.isGCC())
-    warnExtension("'-stdlib='");
-
-  if (!parseCXXStdlib(opt.val, opt.commandLine.cxxStdlib)) {
-    const StringVector values = getCXXStdlibStrings();
-    err << "value of '-stdlib=' must be ";
-
-    for (size_t i = 0; i < values.size(); ++i) {
-      if (i > 0)
-        err << (i + 1 == values.size() ? " or " : ", ");
-      err << "'" << values[i] << "'";
-    }
-
-    err << err.endl();
-    return false;
-  }
-
-  if (opt.target.isClang() &&
-      opt.commandLine.cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
-    const std::string option =
-        std::string("'-stdlib=") +
-        getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX) + "'";
-    warnExtension(option.c_str());
   }
 
   return true;
@@ -146,24 +132,6 @@ bool targetTriple(const ParsedOption &opt) {
   return true;
 }
 
-// -mtargetos=<os><version>, a newer form of -mmacosx-version-min that also
-// names the OS. The wrapper builds for macOS only, so only macos<version> and
-// macosx<version> are accepted; Target::buildCompilerCommand() takes the
-// version. The last one counts, as with Clang.
-bool targetOS(const ParsedOption &opt) {
-  if (!parseMacOSName(opt.val).num()) {
-    err << "'-mtargetos=" << opt.val << "': expected 'macos<version>' or "
-        << "'macosx<version>'" << err.endl();
-    return false;
-  }
-
-  if (opt.target.isGCC())
-    warnExtension("'-mtargetos='");
-
-  opt.commandLine.targetOS = opt.val;
-  return true;
-}
-
 // -darwin-target-variant and -darwin-target-variant-triple add a Mac
 // Catalyst variant, which the wrapper does not support. They are left out
 // with a warning; Clang would ignore them with the Darwin triple of the
@@ -174,13 +142,68 @@ bool ignoreTargetVariant(const ParsedOption &opt) {
   return true;
 }
 
-bool language(const ParsedOption &opt) {
-  opt.commandLine.language = opt.val;
+// -mtargetos=<os><version> is a newer form of -mmacosx-version-min that also
+// names the OS (see parseTargetOS()). Without -Xarch_, it applies to all
+// architectures, hence UNKNOWN_ARCH. xarch() reads it for a single
+// architecture.
+bool targetOS(const ParsedOption &opt) {
+  const OSVersion version = parseTargetOS(opt.val);
+
+  if (!version.num())
+    return false;
+
+  if (opt.target.isGCC())
+    warnExtension("'-mtargetos='");
+
+  opt.commandLine.versionMins.push_back(
+      {Arch::UNKNOWN_ARCH, version, opt.val});
+  return true;
+}
+
+// Without -Xarch_, -mmacosx-version-min= applies to all architectures,
+// hence UNKNOWN_ARCH. xarch() reads it for a single architecture.
+bool versionMin(const ParsedOption &opt) {
+  opt.commandLine.versionMins.push_back(
+      {Arch::UNKNOWN_ARCH, parseVersionMin(opt.val), nullptr});
+  return true;
+}
+
+bool cxxStdlib(const ParsedOption &opt) {
+  if (opt.target.isGCC())
+    warnExtension("'-stdlib='");
+
+  if (!parseCXXStdlib(opt.val, opt.commandLine.cxxStdlib)) {
+    const StringVector values = getCXXStdlibStrings();
+    err << "value of '-stdlib=' must be ";
+
+    for (size_t i = 0; i < values.size(); ++i) {
+      if (i > 0)
+        err << (i + 1 == values.size() ? " or " : ", ");
+      err << "'" << values[i] << "'";
+    }
+
+    err << err.endl();
+    return false;
+  }
+
+  if (opt.target.isClang() &&
+      opt.commandLine.cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
+    const std::string option =
+        std::string("'-stdlib=") +
+        getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX) + "'";
+    warnExtension(option.c_str());
+  }
+
   return true;
 }
 
 bool useGCCLibstdcxx(const ParsedOption &opt) {
   opt.commandLine.cxxStdlib = CXXStdlib::GCC_LIBSTDCXX;
+  return true;
+}
+
+bool language(const ParsedOption &opt) {
+  opt.commandLine.language = opt.val;
   return true;
 }
 
@@ -229,45 +252,6 @@ bool noStandardHeaders(const ParsedOption &opt) {
 bool noLinking(const ParsedOption &opt) {
   opt.commandLine.linking = false;
   return true;
-}
-
-// -Xarch_<arch> <arg> changes <arg> for <arch> only. The wrapper applies the
-// SDK, the C++ library and its header setup to all architectures, so the
-// options that change them cannot be given per architecture.
-bool xarch(const ParsedOption &opt) {
-  static const char *const Prefixes[] = {
-    "-stdlib=", "--stdlib", "-isysroot", "--sysroot", "-foc-compiler-path=",
-    "-foc-intrinsic-path=", "-foc-run-prog="
-  };
-  static const char *const Names[] = {
-    "-nostdinc", "--no-standard-includes", "-nostdlibinc", "-nostdinc++",
-    "-nobuiltininc", "-foc-use-gcc-libstdc++"
-  };
-
-  const char *arg = *opt.args; // nullptr if -Xarch_<arch> is the last one
-  const char *rejected = nullptr;
-
-  if (!arg)
-    return true;
-
-  for (const char *prefix : Prefixes) {
-    if (!strncmp(arg, prefix, strlen(prefix)))
-      rejected = prefix;
-  }
-
-  for (const char *name : Names) {
-    if (!strcmp(arg, name))
-      rejected = name;
-  }
-
-  if (!rejected)
-    return true;
-
-  err << "'" << opt.name << opt.val << " " << arg << "' is not supported"
-      << err.endl();
-  note << "osxcross applies '" << std::string(rejected, strcspn(rejected, "="))
-       << "' to all architectures (a known limitation)" << note.endl();
-  return false;
 }
 
 bool runProg(const ParsedOption &opt) {
@@ -323,6 +307,139 @@ bool checkIncludePath(const ParsedOption &opt) {
 #endif
 
   return true;
+}
+
+// Returns the value that is attached to the name of an option, as parse()
+// reads it, such as "/x" for "-I/x" or "12.0" for
+// "-mmacosx-version-min=12.0". Returns nullptr if there is none.
+const char *getJoinedValue(const Parser::Option &entry, const char *suffix) {
+  if (*suffix == '=' && hasFlag(entry.valueMode, ValueMode::EQUALS))
+    return suffix + 1;
+
+  if (*suffix)
+    return suffix;
+
+  return nullptr;
+}
+
+// Returns true for the handlers of options that the wrapper applies to all
+// architectures, such as those of the SDK, the C++ library and the headers.
+bool appliesToAllArchs(const OptFun fun) {
+  static const OptFun Handlers[] = {
+    cxxStdlib, isysroot, sysroot, noStandardHeaders, useGCCLibstdcxx,
+    compilerPath, intrinsicPath, runProg
+  };
+
+  return std::find(std::begin(Handlers), std::end(Handlers), fun) !=
+         std::end(Handlers);
+}
+
+// Returns true for the handlers of options that select the architectures or
+// the target.
+bool selectsTarget(const OptFun fun) {
+  return fun == arch || fun == targetTriple;
+}
+
+extern Parser options;
+
+// -Xarch_<arch> <arg> passes <arg> to the compiler for <arch> only. xarch()
+// looks <arg> up in the wrapper's table, but does not run its handler, which
+// would apply the option to all architectures. It stores the deployment
+// target of -mmacosx-version-min and -mtargetos= for the architecture, and
+// it checks an include path. The parser does not pass the pair on, so
+// xarch() adds every pair that it accepts to userArgs, except a deployment
+// target.
+bool xarch(const ParsedOption &opt) {
+  const std::string xarchOption = std::string(opt.name) + opt.val;
+  const char *arg = *opt.args; // nullptr if -Xarch_<arch> is the last
+                               // argument
+  StringVector &userArgs = opt.commandLine.userArgs;
+
+  auto passOn = [&]() {
+    userArgs.push_back(xarchOption);
+
+    if (arg)
+      userArgs.push_back(arg);
+
+    return true;
+  };
+
+  if (!arg || *arg != '-')
+    return passOn();
+
+  const char *suffix = nullptr;
+  const Parser::Option *entry = options.parse(arg, &suffix);
+  const OptFun fun = entry ? entry->fun : nullptr;
+
+  auto refuse = [&](const char *name, const bool allArchs) {
+    err << "'" << xarchOption << " " << arg << "' is not supported"
+        << err.endl();
+
+    if (allArchs)
+      note << "osxcross applies '" << name
+           << "' to all architectures (a known limitation)" << note.endl();
+    else
+      note << "'" << name << "' applies to the whole compiler call, not to "
+           << "one architecture" << note.endl();
+
+    return false;
+  };
+
+  if (fun && appliesToAllArchs(fun))
+    return refuse(entry->name, /*allArchs=*/true);
+
+  // The checks below are for Clang only. GCC rejects -Xarch_ itself, and
+  // other compilers get it unchanged.
+  if (!opt.target.isClang())
+    return passOn();
+
+  // The table has -target with a separate value only. Clang ignores
+  // -target= or reports it as unused.
+  if (!strncmp(arg, "-target=", 8))
+    return refuse("-target=", /*allArchs=*/false);
+
+  if (fun && selectsTarget(fun))
+    return refuse(entry->name, /*allArchs=*/false);
+
+  if (fun == versionMin || fun == targetOS) {
+    const char *value = getJoinedValue(*entry, suffix);
+
+    if (!value || !*value) {
+      err << "expected '" << xarchOption << " " << entry->name
+          << "=<val>' instead of '" << xarchOption << " " << arg << "'"
+          << err.endl();
+      return false;
+    }
+
+    // Accepts the names of -arch, such as aarch64 for arm64.
+    const Arch xarchArch = parseArch(opt.val);
+    const char *targetOSValue = fun == targetOS ? value : nullptr;
+    const OSVersion version =
+        targetOSValue ? parseTargetOS(value) : parseVersionMin(value);
+
+    if (targetOSValue && !version.num())
+      return false;
+
+    // The option is not passed on, because buildCompilerCommand() passes the
+    // deployment target of each architecture.
+    if (xarchArch == Arch::UNKNOWN_ARCH)
+      warn << "argument unused during compilation: '" << xarchOption << " "
+           << arg << "'" << warn.endl();
+    else
+      opt.commandLine.versionMins.push_back({xarchArch, version,
+                                             targetOSValue});
+
+    return true;
+  }
+
+  if (fun == checkIncludePath) {
+    // A separate value, as in "-I /x", is not checked; Clang rejects it.
+    if (const char *path = getJoinedValue(*entry, suffix))
+      checkIncludePath(
+          {opt.target, opt.commandLine, entry->name, path, opt.args + 1});
+  }
+
+  return passOn();
 }
 
 //
@@ -409,7 +526,7 @@ Parser options = {{
   {"-emit-ast", noLinking, ValueMode::NONE, ParseMode::FORWARD},
 
   // -Xarch_<arch> <arg>: see xarch()
-  {"-Xarch_", xarch, ValueMode::JOINED_AND_SEPARATE, ParseMode::FORWARD},
+  {"-Xarch_", xarch, ValueMode::JOINED_AND_SEPARATE},
 
   // sets a custom path for the compiler
   {"-foc-compiler-path", compilerPath, ValueMode::EQUALS},
@@ -474,10 +591,8 @@ bool parse(int argc, char **argv, Target &target, CommandLine &commandLine) {
     } else if (hasFlag(mode, ValueMode::JOINED_AND_SEPARATE)) {
       val = suffix;
       numArgs = 1;
-    } else if (*suffix == '=' && hasFlag(mode, ValueMode::EQUALS)) {
-      val = suffix + 1;
-    } else if (*suffix) {
-      val = suffix;
+    } else if (const char *joined = getJoinedValue(*entry, suffix)) {
+      val = joined;
     } else if (hasFlag(mode, ValueMode::SEPARATE)) {
       numArgs = entry->numArgs;
       val = expanded.argv[i + 1]; // nullptr after the last argument

@@ -137,21 +137,6 @@ Arch parseArch(const char *arch) {
   return Arch::UNKNOWN_ARCH;
 }
 
-Arch applyArchBits(Arch arch, int bits) {
-  switch (arch) {
-  case Arch::I386:
-    return bits == 64 ? Arch::X86_64 : arch;
-  case Arch::X86_64:
-  case Arch::X86_64H:
-    return bits == 32 ? Arch::I386 : arch;
-  case Arch::ARM64:
-  case Arch::ARM64E:
-    return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
-  default:
-    return arch;
-  }
-}
-
 //
 // C++ standard libraries
 //

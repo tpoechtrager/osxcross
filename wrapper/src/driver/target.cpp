@@ -251,10 +251,33 @@ bool Target::checkArchsAreSupported() {
   if (!isKnownCompiler())
     return true;
 
-  for (auto arch : archs) {
-    if (!isArchSupported(compiler, arch)) {
-      err << "architecture '" << getArchName(arch) << "' is not supported!"
-          << err.endl();
+  for (const ArchTarget &archTarget : archs) {
+    if (!isArchSupported(compiler, archTarget.arch)) {
+      err << "architecture '" << getArchName(archTarget.arch)
+          << "' is not supported!" << err.endl();
+      return false;
+    }
+  }
+
+  return true;
+}
+
+bool Target::checkSDKSupportsArchs() {
+  for (const ArchTarget &archTarget : archs) {
+    const Arch arch = archTarget.arch;
+    // The SDK must be at least as new as the first macOS that runs arch.
+    const OSVersion minSDK = getMinDeploymentTargetForArch(arch);
+    const OSVersion lastSDK = getLastSupportedSDKVersionForArch(arch);
+
+    if (sdk.version < minSDK) {
+      err << "Architecture '" << getArchName(arch) << "' requires macOS "
+          << minSDK.shortStr() << " SDK (or later)" << err.endl();
+      return false;
+    }
+
+    if (lastSDK.num() && sdk.version > lastSDK) {
+      err << "Architecture '" << getArchName(arch) << "' requires macOS "
+          << lastSDK.shortStr() << " SDK (or earlier)" << err.endl();
       return false;
     }
   }
@@ -263,17 +286,191 @@ bool Target::checkArchsAreSupported() {
 }
 
 bool Target::haveArch(const Arch arch) {
-  for (auto a : archs) {
-    if (arch == a)
+  for (const ArchTarget &archTarget : archs) {
+    if (archTarget.arch == arch)
       return true;
   }
   return false;
 }
 
+OSVersion Target::lowestDeploymentTarget() const {
+  OSVersion lowest;
+
+  for (const ArchTarget &archTarget : archs) {
+    if (!lowest.num() || archTarget.deploymentTarget < lowest)
+      lowest = archTarget.deploymentTarget;
+  }
+
+  return lowest;
+}
+
+OSVersion Target::highestDeploymentTarget() const {
+  OSVersion highest;
+
+  for (const ArchTarget &archTarget : archs)
+    highest = std::max(highest, archTarget.deploymentTarget);
+
+  return highest;
+}
+
+bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
+                                      const OSVersion &commonTarget) {
+  const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
+  const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
+  const bool macosTripleVersion =
+      commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple;
+
+  bool tripleWarned = false;
+  // The architectures whose target the user gave with -Xarch_, so that the
+  // family check below can warn when it raises one of them.
+  std::vector<Arch> xarchTargets;
+
+  // Clang 23 matches -Xarch_<arch> by the architecture of the triple, in
+  // which x86_64h is x86_64 and arm64e is not arm64. So with only one of
+  // x86_64 and x86_64h built, -Xarch_ with the other one applies to it.
+  // Older Clang versions match differently; the wrapper follows Clang 23 for
+  // all of them.
+  auto appliesTo = [&](const Arch optionArch, const Arch arch) {
+    if (optionArch == Arch::UNKNOWN_ARCH || optionArch == arch)
+      return true;
+
+    const bool x86Pair =
+        (optionArch == Arch::X86_64 && arch == Arch::X86_64H) ||
+        (optionArch == Arch::X86_64H && arch == Arch::X86_64);
+
+    return x86Pair && !haveArch(optionArch);
+  };
+
+  for (ArchTarget &archTarget : archs) {
+    // Clang reads the options that apply to the architecture in the given
+    // order, and the last one counts. A plain one replaces the -Xarch_ ones
+    // before it, and the other way round.
+    const CommandLine::VersionMin *last = nullptr;
+    // -mmacosx-version-min and -mtargetos= conflict even if one replaces the
+    // other, so the last one of each kind is kept as well.
+    const CommandLine::VersionMin *versionMin = nullptr;
+    const CommandLine::VersionMin *targetOS = nullptr;
+
+    for (const CommandLine::VersionMin &option : commandLine.versionMins) {
+      if (!appliesTo(option.arch, archTarget.arch))
+        continue;
+
+      last = &option;
+
+      if (option.targetOS)
+        targetOS = &option;
+      else if (option.version.num())
+        versionMin = &option;
+    }
+
+    if (targetOS && versionMin) {
+      err << "cannot specify '-mmacos-version-min="
+          << versionMin->version.displayStr() << "' along with '-mtargetos="
+          << targetOS->targetOS << "'" << err.endl();
+      return false;
+    }
+
+    if (targetOS && commandLine.hasUserTriple() && !darwinTriple) {
+      err << "cannot specify '-mtargetos=" << targetOS->targetOS
+          << "' along with '-target'" << err.endl();
+      return false;
+    }
+
+    OSVersion &target = archTarget.deploymentTarget;
+
+    if (macosTripleVersion) {
+      if (versionMin && versionMin->version != tripleVersion &&
+          !tripleWarned) {
+        warn << "overriding the deployment target "
+             << versionMin->version.displayStr() << " with the version of "
+             << "the target triple '" << commandLine.userTriple.str() << "'"
+             << warn.endl();
+        tripleWarned = true;
+      }
+
+      target = tripleVersion;
+    } else if (last && last->version.num()) {
+      target = last->version;
+
+      if (last->arch != Arch::UNKNOWN_ARCH)
+        xarchTargets.push_back(archTarget.arch);
+    } else {
+      target = commonTarget;
+    }
+
+    // Clang links arm64 for at least 11.0 by itself, but the SDK headers
+    // would see the lower target.
+    if (isClang())
+      target = std::max(target, getMinDeploymentTargetForArch(archTarget.arch));
+  }
+
+  for (const CommandLine::VersionMin &versionMin : commandLine.versionMins) {
+    const bool used =
+        std::any_of(archs.begin(), archs.end(), [&](const ArchTarget &a) {
+          return appliesTo(versionMin.arch, a.arch);
+        });
+
+    if (!used) {
+      warn << "argument unused during compilation: '-Xarch_"
+           << getArchName(versionMin.arch) << " ";
+
+      if (versionMin.targetOS)
+        warn << "-mtargetos=" << versionMin.targetOS;
+      else
+        warn << "-mmacosx-version-min=" << versionMin.version.displayStr();
+
+      warn << "'" << warn.endl();
+    }
+  }
+
+  // Depending on its version, Clang applies -Xarch_x86_64 to x86_64h as well,
+  // and -Xarch_arm64 to arm64e, so both architectures of each pair get the
+  // higher of their targets.
+  static const Arch Families[][2] = {
+    {Arch::X86_64, Arch::X86_64H},
+    {Arch::ARM64, Arch::ARM64E}
+  };
+
+  auto findArch = [&](const Arch arch) -> ArchTarget * {
+    for (ArchTarget &archTarget : archs) {
+      if (archTarget.arch == arch)
+        return &archTarget;
+    }
+
+    return nullptr;
+  };
+
+  for (const auto &family : Families) {
+    ArchTarget *first = findArch(family[0]);
+    ArchTarget *second = findArch(family[1]);
+
+    if (!first || !second ||
+        first->deploymentTarget == second->deploymentTarget)
+      continue;
+
+    const OSVersion higher =
+        std::max(first->deploymentTarget, second->deploymentTarget);
+
+    for (ArchTarget *member : {first, second}) {
+      if (member->deploymentTarget != higher &&
+          std::count(xarchTargets.begin(), xarchTargets.end(), member->arch))
+        warn << "'" << getArchName(family[0]) << "' and '"
+             << getArchName(family[1]) << "' cannot have different "
+             << "deployment targets; using " << higher.displayStr()
+             << " for both" << warn.endl();
+
+      member->deploymentTarget = higher;
+    }
+  }
+
+  return true;
+}
+
 bool Target::hasLibCXX() const { return sdk.version >= OSVersion(10, 7); }
 
 bool Target::libCXXIsDefaultCXXLib() const {
-  OSVersion deploymentTarget = this->deploymentTarget;
+  // The C++ library must work for every architecture.
+  OSVersion deploymentTarget = lowestDeploymentTarget();
 
   if (!deploymentTarget.num())
     deploymentTarget = sdk.version;
@@ -650,6 +847,21 @@ void Target::addWrapperArgs(const StringVector &args) {
   wrapperArgs.insert(wrapperArgs.end(), args.begin(), args.end());
 }
 
+void Target::addWrapperArgForEachArch(const StringVector &args) {
+  assert(args.size() == archs.size() && !args.empty());
+
+  // If all values are equal, the option is passed once. This is always the
+  // case with GCC and with a single architecture.
+  if (std::equal(args.begin() + 1, args.end(), args.begin())) {
+    addWrapperArg(args[0]);
+    return;
+  }
+
+  for (size_t i = 0; i < archs.size(); ++i)
+    addWrapperArgs({std::string("-Xarch_") + getArchName(archs[i].arch),
+                    args[i]});
+}
+
 // Adds args to dest as options that the compiler may not use, for example
 // -nostdinc++ when only linking. Clang warns about an unused option, which
 // -Werror makes an error, but not about the user's unused options if these are
@@ -696,9 +908,11 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Architectures, SDK, triple and compiler
   //
 
-  archs = commandLine.archs;
-  deploymentTarget = commandLine.versionMin;
   cxxStdlib = commandLine.cxxStdlib;
+
+  // The deployment targets are set below.
+  for (const Arch arch : commandLine.archs)
+    archs.push_back({arch, OSVersion()});
 
   if (archs.empty()) {
     // Without -arch, the triple of the user gives the architecture, and
@@ -724,10 +938,10 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       triple.arch = arch;
     }
 
-    archs.push_back(triple.arch);
+    archs.push_back({triple.arch, OSVersion()});
   } else if (isGCC()) {
     // GCC builds for one architecture: the last -arch counts.
-    const Arch arch = archs.back();
+    const Arch arch = archs.back().arch;
 
     if (archs.size() > 1)
       warn << "gcc can compile for one architecture only: using the last "
@@ -742,63 +956,31 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
            << "' ignored)" << warn.endl();
 
     triple.arch = arch;
-    archs.assign(1, arch);
+    archs.assign(1, {arch, OSVersion()});
   }
 
-  // The deployment target, in the order of Clang. -mtargetos= comes first.
-  // Then the version of a macos<version> or macosx<version> triple of the
-  // user wins, over
-  // -mmacosx-version-min with a warning. Then come -mmacosx-version-min,
-  // MACOSX_DEPLOYMENT_TARGET and the version of a darwin<version> triple.
-  // Without any of them, the default of the build applies (below);
-  // Clang would take 10.4 for a macos triple without a version.
+  // commonTarget is the deployment target of the architectures that no
+  // -mmacosx-version-min or -mtargetos= applies to. It is the version of a
+  // macos<version> or macosx<version> triple of the user, else
+  // MACOSX_DEPLOYMENT_TARGET, else the macOS version of a darwin<version>
+  // triple, else the default of the build (below). Clang would take 10.4 for
+  // a macos triple without a version.
   const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
   const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
-
-  // -mtargetos= cannot be combined with -mmacosx-version-min or with a macos
-  // or macosx triple, as with Clang. It wins over
-  // MACOSX_DEPLOYMENT_TARGET and the version of a darwin triple.
-  // deploymentTarget can only come from the option here, as
-  // MACOSX_DEPLOYMENT_TARGET is read below.
-  if (!commandLine.targetOS.empty()) {
-    const std::string option = "'-mtargetos=" + commandLine.targetOS + "'";
-
-    if (deploymentTarget.num()) {
-      err << "cannot specify '-mmacos-version-min="
-          << deploymentTarget.displayStr() << "' along with " << option
-          << err.endl();
-      return false;
-    }
-
-    if (commandLine.hasUserTriple() && !darwinTriple) {
-      err << "cannot specify " << option << " along with '-target'"
-          << err.endl();
-      return false;
-    }
-
-    deploymentTarget = parseMacOSName(commandLine.targetOS);
-  }
-
-  if (commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple) {
-    if (deploymentTarget.num() && deploymentTarget != tripleVersion)
-      warn << "overriding the deployment target "
-           << deploymentTarget.displayStr() << " with the version of the "
-           << "target triple '" << commandLine.userTriple.str() << "'"
-           << warn.endl();
-
-    deploymentTarget = tripleVersion;
-  }
+  const bool macosTripleVersion =
+      commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple;
+  OSVersion commonTarget = macosTripleVersion ? tripleVersion : OSVersion();
 
   // The compiler must not see the variable, as it would read it itself.
   if (char *p = getenv("MACOSX_DEPLOYMENT_TARGET")) {
-    if (!deploymentTarget.num())
-      deploymentTarget = parseOSVersion(p);
+    if (!commonTarget.num())
+      commonTarget = parseOSVersion(p);
 
     unsetenv("MACOSX_DEPLOYMENT_TARGET");
   }
 
-  if (commandLine.hasUserTriple() && darwinTriple && !deploymentTarget.num())
-    deploymentTarget = tripleVersion;
+  if (commandLine.hasUserTriple() && darwinTriple && !commonTarget.num())
+    commonTarget = tripleVersion;
 
   if (!checkArchsAreSupported())
     return false;
@@ -822,59 +1004,53 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
   setCompilerPath(commandLine);
 
-  // SDK versions the architectures need: i386 requires the 10.13 SDK or an
-  // earlier one (orEarlier), the others a minimum SDK version.
-  constexpr struct {
-    Arch arch;
-    OSVersion sdkVer;
-    bool orEarlier;
-  } requiredSDKVersion[] = {
-    { Arch::I386,    {10, 13}, true },
-    { Arch::X86_64H, {10, 8} },
-    { Arch::ARM64,   {11, 0} },
-    { Arch::ARM64E,  {11, 0} },
-  };
-
-  for (auto &requiredSDK : requiredSDKVersion) {
-    if (!haveArch(requiredSDK.arch))
-      continue;
-
-    const bool sdkSupported = requiredSDK.orEarlier
-                                  ? sdk.version <= requiredSDK.sdkVer
-                                  : sdk.version >= requiredSDK.sdkVer;
-
-    if (!sdkSupported) {
-      err << "Architecture '" << getArchName(requiredSDK.arch) << "' requires "
-          << "macOS " << requiredSDK.sdkVer.shortStr() << " SDK "
-          << (requiredSDK.orEarlier ? "(or earlier)" : "(or later)")
-          << err.endl();
-      return false;
-    }
-
-  }
+  if (!checkSDKSupportsArchs())
+    return false;
 
   //
   // Deployment target (-mmacosx-version-min)
   //
 
-  if (!deploymentTarget.num()) {
-    // The default of the build (-DOSXCROSS_DEFAULT_DEPLOYMENT_TARGET=XX),
-    // raised to what the architectures and the C++ library need.
-    deploymentTarget = getDefaultDeploymentTarget();
+  if (!commonTarget.num()) {
+    // The default of the build (-DOSXCROSS_DEFAULT_DEPLOYMENT_TARGET=XX). It
+    // is raised to what the C++ library needs and, for GCC and other
+    // compilers, to what the architectures need. For Clang, the target of
+    // each architecture is raised in resolveDeploymentTargets().
+    commonTarget = getDefaultDeploymentTarget();
 
-    // Default to >= 11.0 for arm64 and >= 10.8 for x86_64h
-    for (Arch arch : archs)
-      deploymentTarget = std::max(deploymentTarget,
-                                  getMinDeploymentTargetForArch(arch));
+    if (!isClang()) {
+      // Default to >= 11.0 for arm64 and >= 10.8 for x86_64h
+      for (const ArchTarget &archTarget : archs)
+        commonTarget = std::max(commonTarget,
+                                getMinDeploymentTargetForArch(archTarget.arch));
+    }
 
     if (cxxStdlib == CXXStdlib::LIBCXX) {
       // Default to >= 10.7 for libc++
-      deploymentTarget = std::max(deploymentTarget, OSVersion(10, 7));
+      commonTarget = std::max(commonTarget, OSVersion(10, 7));
     }
   }
 
-  if (deploymentTarget > sdk.maxDeploymentTarget) {
-    err << "deployment target " << deploymentTarget.displayStr()
+  // The libstdc++ of ./build_gcc.sh is built for one architecture, so only
+  // the first one is passed to Clang.
+  if (isClang() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX && archs.size() > 1) {
+    warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
+            "only; using '" << getArchName(archs[0].arch) << "'"
+         << warn.endl();
+    archs.resize(1);
+  }
+
+  if (!resolveDeploymentTargets(commandLine, commonTarget))
+    return false;
+
+  // The SDK maximum is checked against the highest target, so that the SDK
+  // supports the target of every architecture. The other checks below use
+  // the lowest target, as the C++ library must work on every architecture.
+  const OSVersion highestTarget = highestDeploymentTarget();
+  const OSVersion lowestTarget = lowestDeploymentTarget();
+
+  if (highestTarget > sdk.maxDeploymentTarget) {
+    err << "deployment target " << highestTarget.displayStr()
         << " is above the SDK maximum " << sdk.maxDeploymentTarget.displayStr()
         << err.endl();
     return false;
@@ -884,8 +1060,8 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     if (!sdk.minDeploymentTarget.num()) {
       warn << "OSXCROSS_CHECK_MIN_DEPLOYMENT_TARGET is set, but the SDK does "
            << "not state a minimum deployment target" << warn.endl();
-    } else if (deploymentTarget < sdk.minDeploymentTarget) {
-      err << "deployment target " << deploymentTarget.displayStr()
+    } else if (lowestTarget < sdk.minDeploymentTarget) {
+      err << "deployment target " << lowestTarget.displayStr()
           << " is below the SDK minimum "
           << sdk.minDeploymentTarget.displayStr() << err.endl();
       return false;
@@ -912,7 +1088,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
         return false;
       }
 
-      if (deploymentTarget.num() && deploymentTarget < OSVersion(10, 7)) {
+      if (lowestTarget < OSVersion(10, 7)) {
         err << "libc++ requires '-mmacosx-version-min=10.7' (or later)"
             << err.endl();
         return false;
@@ -961,15 +1137,10 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
         break;
 
       if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
-        // It is built for one architecture; only the first one is used.
-        if (archs.size() > 1)
-          warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
-                  "only; using '" << getArchName(archs[0]) << "'"
-             << warn.endl();
-
-        if (!findGCCInstallation(archs[0])) {
+        // It is built for one architecture, archs[0] (see above).
+        if (!findGCCInstallation(archs[0].arch)) {
           err << "the libstdc++ of ./build_gcc.sh is not installed for '"
-              << getArchName(archs[0]) << "'" << err.endl();
+              << getArchName(archs[0].arch) << "'" << err.endl();
           return false;
         }
 
@@ -1067,7 +1238,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
         // Use libs from './build_gcc.sh' installation
         if (!commandLine.isGCH())
-          addGCCRuntimeLibs(archs[0]);
+          addGCCRuntimeLibs(archs[0].arch);
       }
     }
   } else if (isGCC()) {
@@ -1128,15 +1299,11 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       addWrapperArg("-Wl,-no_compact_unwind");
   }
 
-  auto addCXXHeaderPath = [&](const std::string &path) {
-    addWrapperArgs({"-isystem", path});
-  };
-
   if (addCXXHeaders && !cxxHeaderPath.empty()) {
-    addCXXHeaderPath(cxxHeaderPath);
+    addWrapperArgs({"-isystem", cxxHeaderPath});
 
     for (auto &subDir : cxxHeaderSubDirs)
-      addCXXHeaderPath(cxxHeaderPath + "/" + subDir);
+      addWrapperArgs({"-isystem", cxxHeaderPath + "/" + subDir});
   }
 
   // The MacPorts directories come after the user's arguments (instead of in
@@ -1180,31 +1347,38 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     }
   }
 
-  if (deploymentTarget.num()) {
-    std::string versionMin = deploymentTarget.str();
+  StringVector versionMinArgs;
+  bool outdatedClangWarned = false;
+
+  for (const ArchTarget &archTarget : archs) {
+    const OSVersion &target = archTarget.deploymentTarget;
+    std::string versionMin = target.str();
 
     if (isClang() && clangVersion < ClangVersion(11, 0) &&
-        deploymentTarget >= OSVersion(11, 0)) {
+        target >= OSVersion(11, 0)) {
       // Clang <= 10 can't parse -mmacosx-version-min=11.x
-      warn << "your clang installation is outdated and can't parse "
-              "'-mmacosx-version-min=" << deploymentTarget.shortStr() << "'. "
-           << "setting it to 10.16." << warn.endl();
+      if (!outdatedClangWarned)
+        warn << "your clang installation is outdated and can't parse "
+                "'-mmacosx-version-min=" << target.shortStr() << "'. "
+             << "setting it to 10.16." << warn.endl();
+
+      outdatedClangWarned = true;
       versionMin = "10.16";
     }
 
-    addWrapperArg("-mmacosx-version-min=" + versionMin);
+    versionMinArgs.push_back("-mmacosx-version-min=" + versionMin);
   }
 
-  for (auto arch : archs) {
+  addWrapperArgForEachArch(versionMinArgs);
+
+  for (const ArchTarget &archTarget : archs) {
+    const Arch arch = archTarget.arch;
+
     if (isGCC()) {
       // arm64 needs neither -m32 nor -m64.
       if (arch != Arch::ARM64)
         addWrapperArg(arch == Arch::I386 ? "-m32" : "-m64");
     } else if (isClang()) {
-      // The libstdc++ of ./build_gcc.sh is for the first architecture only.
-      if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX && arch != archs[0])
-        continue;
-
       addWrapperArgs({"-arch", getArchName(arch)});
     }
   }
@@ -1231,13 +1405,19 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       // MacOS 14 SDK uses __ENVIRONMENT_OS_VERSION_MIN_REQUIRED__ in
       // AvailabilityInternal.h. Clang writes the value in four digits
       // before 10.10 (1090 for 10.9) and in six from 10.10 on (120000).
-      const OSVersion &v = deploymentTarget;
-      const int value = v < OSVersion(10, 10)
-                            ? v.major * 100 + v.minor * 10 + v.patch
-                            : v.num();
+      StringVector macroArgs;
 
-      addWrapperArg("-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=" +
-                    std::to_string(value));
+      for (const ArchTarget &archTarget : archs) {
+        const OSVersion &v = archTarget.deploymentTarget;
+        const int value = v < OSVersion(10, 10)
+                              ? v.major * 100 + v.minor * 10 + v.patch
+                              : v.num();
+
+        macroArgs.push_back("-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=" +
+                            std::to_string(value));
+      }
+
+      addWrapperArgForEachArch(macroArgs);
     }
     if (clangVersion >= ClangVersion(3, 8)) {
       //
@@ -1270,7 +1450,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Legacy deployment targets and the environment of the invoked tools
   //
 
-  if (deploymentTarget < OSVersion(10, 6) &&
+  if (lowestTarget < OSVersion(10, 6) &&
       !getenv("OSXCROSS_NO_10_5_DEPRECATION_WARNING")) {
     warn << "deployment targets below macOS 10.6 are unsupported; "
             "the resulting binaries may not work"
@@ -1292,7 +1472,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   if (buildFlavor.isLLVM() && isGCC()) {
     // The LLVM as wrapper needs GCC's selected deployment target and SDK.
     setenv("OSXCROSS_AS_TARGET_VERSION",
-           deploymentTarget.str().c_str(), 1);
+           archs[0].deploymentTarget.str().c_str(), 1);
     passSDKToChildProcesses();
   } else if (isGCCLibstdcxx) {
     // Silence 'operator new[]' warning in ld64.

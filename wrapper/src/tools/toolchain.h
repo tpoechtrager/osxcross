@@ -204,14 +204,33 @@ Arch parseArch(const char *arch);
 // with Clang and GCC: i386 and x86_64 change into each other, and x86_64h
 // becomes i386 with -m32. arm64 and arm64e stay with -m64; with -m32, the
 // result is UNKNOWN_ARCH, since macOS has no 32-bit ARM.
-Arch applyArchBits(Arch arch, int bits);
+inline Arch applyArchBits(Arch arch, int bits) {
+  switch (arch) {
+  case Arch::I386:
+    return bits == 64 ? Arch::X86_64 : arch;
+  case Arch::X86_64:
+  case Arch::X86_64H:
+    return bits == 32 ? Arch::I386 : arch;
+  case Arch::ARM64:
+  case Arch::ARM64E:
+    return bits == 32 ? Arch::UNKNOWN_ARCH : arch;
+  default:
+    return arch;
+  }
+}
 
-// The oldest macOS version that runs the architecture: 11.0 for arm64 and
-// arm64e, 10.8 for x86_64h; 0.0 (no limit) for the others.
-constexpr OSVersion getMinDeploymentTargetForArch(Arch arch) {
-  return arch == Arch::ARM64 || arch == Arch::ARM64E ? OSVersion(11, 0)
-         : arch == Arch::X86_64H                     ? OSVersion(10, 8)
-                                                     : OSVersion();
+// Returns the first macOS version that runs arch, or 0.0 if there is no
+// lower limit. arm64 and arm64e need macOS 11.0, and x86_64h needs 10.8.
+inline OSVersion getMinDeploymentTargetForArch(Arch arch) {
+  switch (arch) {
+  case Arch::X86_64H:
+    return OSVersion(10, 8);
+  case Arch::ARM64:
+  case Arch::ARM64E:
+    return OSVersion(11, 0);
+  default:
+    return OSVersion();
+  }
 }
 
 //

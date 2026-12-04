@@ -53,7 +53,9 @@ private:
   // like one. Only readSDKInfo() sets it, and always together with its
   // source.
   template <typename T> struct Value : T {
-    From from = From::UNKNOWN_FROM;
+    Value() : from(From::UNKNOWN_FROM) {}
+
+    From from;
 
   private:
     friend SDKInfo readSDKInfo(const std::string &path, const char *from);
@@ -114,6 +116,18 @@ std::string findSDKByName(const std::string &sdkDir,
 // Prints the values of the SDK and where they come from to the debug output,
 // in aligned columns.
 void printSDKInfo(const SDKInfo &sdk);
+
+// Returns the last SDK version that supports arch, or 0.0 if no SDK has
+// dropped it. SDK 10.14 removed the i386 libraries, so i386 needs SDK 10.13
+// or earlier.
+inline OSVersion getLastSupportedSDKVersionForArch(Arch arch) {
+  switch (arch) {
+  case Arch::I386:
+    return OSVersion(10, 13);
+  default:
+    return OSVersion();
+  }
+}
 
 } // namespace sdk
 } // namespace tools

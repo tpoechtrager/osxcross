@@ -519,10 +519,12 @@ TEST("the version of the triple is checked against the SDK") {
               "libc++ requires '-mmacosx-version-min=10.7' (or later)");
 }
 
-TEST("arm64 below 11.0 is taken as it is, as by Clang") {
+// Clang links arm64 for 11.0 in this case, but the SDK headers would see
+// 10.15.
+TEST("arm64 below 11.0 is raised to 11.0") {
   Installation inst;
   CHECK(targetOf(inst, "--target=", "arm64-apple-macos10.15", {}) ==
-        OSVersion(10, 15));
+        OSVersion(11, 0));
 }
 
 //

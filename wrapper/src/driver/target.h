@@ -47,6 +47,15 @@ using namespace toolchain;
 using namespace sdk;
 
 //
+// Architecture and its deployment target
+//
+
+struct ArchTarget {
+  Arch arch;
+  OSVersion deploymentTarget;
+};
+
+//
 // Target
 //
 
@@ -126,7 +135,24 @@ struct Target {
   // Prints an error and returns false if one of archs is not among the
   // architectures that build.sh set for the compiler.
   bool checkArchsAreSupported();
+  // Prints an error and returns false if the SDK is too old or, for i386,
+  // too new for one of archs.
+  bool checkSDKSupportsArchs();
   bool haveArch(const Arch arch);
+
+  // The lowest and the highest deployment target of archs.
+  OSVersion lowestDeploymentTarget() const;
+  OSVersion highestDeploymentTarget() const;
+
+  // Sets the deployment target of each architecture as Clang resolves it for
+  // each slice. The version of a macos<version> triple of the user wins over
+  // -mmacosx-version-min, with a warning. Otherwise the last
+  // -mmacosx-version-min or -mtargetos= that applies to the architecture
+  // counts, else commonTarget. Prints an error and returns false if
+  // -mtargetos= is combined with -mmacosx-version-min for one architecture
+  // or with a macos triple.
+  bool resolveDeploymentTargets(const CommandLine &commandLine,
+                                const OSVersion &commonTarget);
 
   bool hasLibCXX() const;
   bool libCXXIsDefaultCXXLib() const;
@@ -163,6 +189,10 @@ struct Target {
   // Add arguments for the compiler, before the user's arguments.
   void addWrapperArg(const std::string &arg);
   void addWrapperArgs(const StringVector &args);
+  // Adds the option args[i] for each architecture archs[i]. Different
+  // values are passed with -Xarch_<arch>, so that each one applies only to
+  // its architecture.
+  void addWrapperArgForEachArch(const StringVector &args);
 
   // Add options that the compiler may not use (for example -nostdinc++ when
   // only linking) without a warning about them, see target.cpp. The options
@@ -202,12 +232,14 @@ struct Target {
   //
   // Resolved by buildCompilerCommand()
   //
-  std::vector<Arch> archs;    // -arch, else the arch of the triple of
-                              // -target or of the tool name; GCC: one
-  OSVersion deploymentTarget; // see buildCompilerCommand()
-  SDKInfo sdk;                // the SDK in use
-  CXXStdlib cxxStdlib;        // -stdlib= or the tool name, else the
-                              // default of the compiler and the SDK
+  // The architectures with their deployment targets, set by
+  // buildCompilerCommand(). They come from -arch. Without -arch, the triple
+  // of -target or of the tool name gives one, which -m32 and -m64 can
+  // change. GCC gets only the last -arch.
+  std::vector<ArchTarget> archs;
+  SDKInfo sdk;         // the SDK in use
+  CXXStdlib cxxStdlib; // -stdlib= or the tool name, else the default of
+                       // the compiler and the SDK
 
   //
   // Compiler

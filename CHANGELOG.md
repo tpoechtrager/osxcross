@@ -6,6 +6,11 @@ All notable changes to OSXCross, newest first.
 
 ### Added
 
+- wrapper: With Clang, `-Xarch_<arch> -mmacosx-version-min=<version>` and  
+  `-Xarch_<arch> -mtargetos=macos<version>` set the deployment target of one architecture of a  
+  universal binary. For example, `-arch x86_64 -arch arm64 -mmacosx-version-min=10.13` with  
+  `-Xarch_arm64 -mmacosx-version-min=13.0` builds x86_64 for macOS 10.13 and arm64 for macOS 13.0.  
+  See [Universal binaries](docs/using/toolchain.md#universal-binaries).
 - `osxcross-macports` supports macOS 27. MacPorts no longer has x86_64 packages for macOS 27.
 
 ### Changed
@@ -16,10 +21,21 @@ All notable changes to OSXCross, newest first.
    - [`docs/using/toolchain.md`](docs/using/toolchain.md)
    - [`docs/using/wrapper.md`](docs/using/wrapper.md)
 - `build_compiler_rt.sh` prints an error on macOS hosts instead of exiting without a message.
-- wrapper: `xcrun`: `-h`, `--help` and a call without arguments now name OSXCross's `xcrun` and  
-  link to its documentation, besides Apple's manual page.
-- wrapper: `xcodebuild`: `-help`, `-usage` and a call without an action now name OSXCross's  
-  stub and link to its documentation.
+- wrapper:
+  - With Clang, `-Xarch_<arch>` followed by `-arch`, `-m32`, `-m64`, `-target`, `-target=` or  
+    `--target=` is an error. Include paths after `-Xarch_<arch>`, such as  
+    `-Xarch_x86_64 -I/usr/include`, get the warning about host paths.
+  - With Clang, a deployment target below the minimum of an architecture is raised for that  
+    architecture, for example to 11.0 for arm64.
+  - `xcrun`: `-h`, `--help` and a call without arguments now name OSXCross's `xcrun` and link to  
+    its documentation, besides Apple's manual page.
+  - `xcodebuild`: `-help`, `-usage` and a call without an action now name OSXCross's stub and link  
+    to its documentation.
+
+### Fixed
+
+- wrapper: With Clang, each architecture of a universal binary gets its own deployment target.  
+  With a default of 10.13, `-arch x86_64 -arch arm64` built both for 11.0. x86_64 now gets 10.13.
 
 ## v3.2.1
 

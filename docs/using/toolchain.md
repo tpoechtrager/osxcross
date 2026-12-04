@@ -155,6 +155,28 @@ Macs, so you ship one binary instead of one per architecture.
   arm64-apple-darwinXX-lipo -create test.x86_64 test.arm64 -output test
   ```
 
+With Clang, each architecture gets its own [deployment target](#deployment-target). It is the  
+deployment target you set or the default, but at least the first macOS version that runs the  
+architecture, such as 11.0 for arm64. With a default of 10.13, `-arch x86_64 -arch arm64` builds  
+x86_64 for macOS 10.13 and arm64 for macOS 11.0.
+
+`-Xarch_<arch>` before `-mmacosx-version-min=<version>` or `-mtargetos=macos<version>` sets the  
+deployment target of one architecture. This builds x86_64 for macOS 10.13 and arm64 for  
+macOS 13.0:
+
+```sh
+arm64-apple-darwinXX-clang++ -arch x86_64 -arch arm64 -mmacosx-version-min=10.13 \
+  -Xarch_arm64 -mmacosx-version-min=13.0 test.cpp -o test
+```
+
+As with Clang, the last of these options that applies to an architecture wins, with or without  
+`-Xarch_`. `-mtargetos=` and `-mmacosx-version-min=` are only an error together if both apply to  
+the same architecture.
+
+arm64 and arm64e get the same deployment target, the higher of the two, and so do x86_64 and  
+x86_64h. If only one of x86_64 and x86_64h is built, both `-Xarch_x86_64` and `-Xarch_x86_64h`  
+apply to it, as with Clang 23. `-Xarch_arm64` does not apply to arm64e alone.
+
 For CMake, see [Universal Binaries](cmake.md#universal-binaries).
 
 ## Deployment target
@@ -192,8 +214,8 @@ arm64-apple-darwinXX-clang++ --target=arm64-apple-macos11.0 test.cpp -o test
 MACOSX_DEPLOYMENT_TARGET=11.0 make
 ```
 
-A deployment target per architecture with `-Xarch_<arch> <flag>` should not be used. It is not  
-implemented yet: the wrapper passes the flag on to Clang unchanged. Its implementation is planned.
+For the deployment target of each architecture of a universal binary, see  
+[Universal binaries](#universal-binaries).
 
 ## SDK selection
 

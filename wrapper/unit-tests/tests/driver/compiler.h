@@ -46,6 +46,23 @@ inline tools::toolchain::OSVersion deploymentTarget(const Run &run) {
       run.valueOfPrefix("-mmacosx-version-min=").c_str());
 }
 
+// Returns the deployment target of an architecture as written, such as
+// "11.0.0" or "10.16". It is the one after -Xarch_<arch>, or the plain
+// option if the command has no -Xarch_ at all, or "" if there is none.
+inline std::string versionMinFor(const Run &run, const std::string &arch) {
+  const std::string option = "-mmacosx-version-min=";
+  const int index = run.indexOf("-Xarch_" + arch);
+
+  if (index >= 0 && static_cast<size_t>(index) + 1 < run.args.size() &&
+      !run.args[index + 1].compare(0, option.size(), option))
+    return run.args[index + 1].substr(option.size());
+
+  if (run.hasPrefix("-Xarch_"))
+    return "";
+
+  return run.valueOfPrefix(option);
+}
+
 // Reports the signal if one ended the wrapper; its exit status is then -1.
 inline void checkNoSignal(const Run &run) {
   if (run.proc.termSignal)

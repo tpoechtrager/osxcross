@@ -401,6 +401,18 @@ TEST("the real Clang accepts the command line of the wrapper") {
   checkWithRealClang(Flavor::LLVM_SDK_27_3, dir, "o64-clang",
                      {"-mtargetos=macos13", "-Werror", "-c", "a.c"},
                      {"\"-triple\" \"x86_64-apple-macosx13.0.0\""});
+  // A target for each architecture. With SDK 14.5, the default is 10.13,
+  // and arm64 needs 11.0.
+  checkWithRealClang(Flavor::STABLE_SDK_14_5, dir,
+                     "x86_64-apple-darwin23.5-clang",
+                     {"-arch", "x86_64", "-arch", "arm64", "-c", "a.c"},
+                     {"\"-triple\" \"x86_64-apple-macosx10.13.0\"",
+                      "\"-triple\" \"arm64-apple-macosx11.0.0\""});
+  checkWithRealClang(Flavor::LLVM_SDK_27_3, dir, "o64-clang",
+                     {"-arch", "x86_64", "-arch", "arm64", "-Xarch_arm64",
+                      "-mmacosx-version-min=13.0", "-Werror", "-c", "a.c"},
+                     {"\"-triple\" \"x86_64-apple-macosx12.0.0\"",
+                      "\"-triple\" \"arm64-apple-macosx13.0.0\""});
   // #443
   checkWithRealClang(Flavor::LLVM_SDK_27_3, dir,
                      "arm64-apple-darwin27.3-clang",

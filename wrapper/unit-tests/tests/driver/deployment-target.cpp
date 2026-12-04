@@ -257,66 +257,223 @@ TEST("equal targets of a universal binary are given once") {
   CHECK_EQ(countPrefix(run, "-mmacosx-version-min="), 1);
 }
 
-// Below 11.0, arm64 does not exist, but the wrapper does not raise a target
-// that the user gave. It passes the one option on unchanged.
-TEST("a universal binary keeps a user target below 11.0") {
-  Installation inst(Flavor::STABLE_SDK_14_5);
-  const Run run = inst.run(inst.toolName("x86_64", "clang"),
-                           {"-arch", "x86_64", "-arch", "arm64",
-                            "-mmacosx-version-min=10.13", "-c", "a.c"});
-  checkSucceeded(run);
-  CHECK_EQ(run.diagnostics, "");
-  CHECK_EQ(countPrefix(run, "-mmacosx-version-min="), 1);
-  CHECK_EQ(deploymentTarget(run), OSVersion(10, 13));
-  CHECK_EQ(run.allArgsAfter("-arch"), (StringVector{"x86_64", "arm64"}));
-}
-
-// Clang 13 takes one -mmacosx-version-min= for all architectures. Every Clang
-// does today; the test is about the target, not about Clang 13.
-TEST("a universal binary has one target") {
-  // With SDK 14.5, x86_64 gets 10.13 and arm64 11.0: the one target is
-  // the higher one.
-  Installation inst(Flavor::STABLE_SDK_14_5);
-  inst.useClang("13.0.1");
-  const Run run = inst.run(inst.toolName("x86_64", "clang"),
-                           {"-arch", "x86_64", "-arch", "arm64", "-c", "a.c"});
-  checkSucceeded(run);
-  CHECK(!run.hasPrefix("-Xarch_"));
-  CHECK_EQ(deploymentTarget(run), OSVersion(11, 0));
-  CHECK_EQ(countPrefix(run, "-mmacosx-version-min="), 1);
-}
-
-// The deployment target that applies to the architecture: the one that
-// follows -Xarch_<arch>, or the general one if there is none.
-static bool versionForArch(const Run &run, const std::string &arch,
-                           OSVersion &version) {
-  const int index = run.indexOf("-Xarch_" + arch);
-
-  if (index < 0 || static_cast<size_t>(index) + 1 >= run.args.size())
-    return false;
-
-  const std::string &option = run.args[index + 1];
-
-  if (option.compare(0, 21, "-mmacosx-version-min="))
-    return false;
-
-  version = tools::toolchain::parseOSVersion(option.c_str() + 21);
-  return true;
-}
-
-TEST_XFAIL("one deployment target for all architectures",
-           "a universal binary has a target for each architecture") {
+TEST("a universal binary has a target for each architecture") {
   // SDK 14.5 has the default deployment target 10.13.
   Installation inst(Flavor::STABLE_SDK_14_5);
   const Run run = inst.run(inst.toolName("x86_64", "clang"),
                            {"-arch", "x86_64", "-arch", "arm64", "a.o", "-o",
                             "a.out"});
   checkSucceeded(run);
-  OSVersion x86, arm;
-  REQUIRE(versionForArch(run, "x86_64", x86));
-  REQUIRE(versionForArch(run, "arm64", arm));
-  CHECK_EQ(x86, OSVersion(10, 13));
-  CHECK_EQ(arm, OSVersion(11, 0));
+  CHECK_EQ(versionMinFor(run, "x86_64"), "10.13.0");
+  CHECK_EQ(versionMinFor(run, "arm64"), "11.0.0");
+  CHECK_EQ(countPrefix(run, "-mmacosx-version-min="), 2);
+  CHECK_EQ(run.count("-Xarch_x86_64"), 1);
+  CHECK_EQ(run.count("-Xarch_arm64"), 1);
+  // The -Xarch_ options follow the order of the architectures and come
+  // before -arch.
+  CHECK(run.orderOf("-Xarch_x86_64", "-Xarch_arm64"));
+  CHECK(run.orderOf("-Xarch_arm64", "-arch"));
+  CHECK_EQ(run.diagnostics, "");
+}
+
+// Below 11.0, arm64 does not exist. Clang itself links it for 11.0, but the
+// SDK headers would see the lower target.
+TEST("a universal binary raises a user target below 11.0 for arm64") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+  const Run run = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64", "-arch", "arm64",
+                            "-mmacosx-version-min=10.13", "-c", "a.c"});
+  checkSucceeded(run);
+  CHECK_EQ(run.diagnostics, "");
+  CHECK_EQ(versionMinFor(run, "x86_64"), "10.13.0");
+  CHECK_EQ(versionMinFor(run, "arm64"), "11.0.0");
+  CHECK_EQ(run.allArgsAfter("-arch"), (StringVector{"x86_64", "arm64"}));
+
+  // Also for a single architecture.
+  const Run arm = inst.run(inst.toolName("arm64", "clang"),
+                           {"-mmacosx-version-min=10.13", "-c", "a.c"});
+  checkSucceeded(arm);
+  CHECK(!arm.hasPrefix("-Xarch_"));
+  CHECK_EQ(deploymentTarget(arm), OSVersion(11, 0));
+}
+
+TEST("every Clang gets a target for each architecture") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+
+  for (const char *clang : {"3.4.0", "10.0.1", "13.0.1", "23.1.5"}) {
+    ut::Context context(std::string("Clang ") + clang);
+    inst.useClang(clang);
+    const Run run = inst.run(inst.toolName("x86_64", "clang"),
+                             {"-arch", "x86_64", "-arch", "arm64", "-c",
+                              "a.c"});
+    checkSucceeded(run);
+    CHECK_EQ(versionMinFor(run, "x86_64"), "10.13.0");
+    CHECK(run.has("-Xarch_arm64"));
+  }
+}
+
+// Clang 10 cannot parse 11.0 and later. The wrapper passes 10.16 instead,
+// the version that macOS 11 also reports for compatibility.
+TEST("Clang 10 gets 10.16 for each architecture from 11.0 on") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+  inst.useClang("10.0.1");
+
+  const Run run = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64", "-arch", "arm64", "-c", "a.c"});
+  checkSucceeded(run);
+  CHECK_EQ(versionMinFor(run, "x86_64"), "10.13.0");
+  CHECK_EQ(versionMinFor(run, "arm64"), "10.16");
+  CHECK_EQ(run.diagnostics,
+           "osxcross: warning: your clang installation is outdated and "
+           "can't parse '-mmacosx-version-min=11.0'. setting it to 10.16.\n");
+
+  // Both from 11.0 on: one option, and the warning once.
+  const Run both = inst.run(inst.toolName("x86_64", "clang"),
+                            {"-arch", "x86_64", "-arch", "arm64",
+                             "-mmacosx-version-min=12.0", "-c", "a.c"});
+  checkSucceeded(both);
+  CHECK(!both.hasPrefix("-Xarch_"));
+  CHECK_EQ(both.valueOfPrefix("-mmacosx-version-min="), "10.16");
+  CHECK_EQ(linesWith(both, "outdated"), 1);
+}
+
+// Depending on its version, Clang applies -Xarch_x86_64 to x86_64h as well,
+// and -Xarch_arm64 to arm64e. The higher target is used for both.
+TEST("x86_64 with x86_64h and arm64 with arm64e get the same target") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+
+  const Run x86 = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64", "-arch", "x86_64h",
+                            "-mmacosx-version-min=10.6", "-c", "a.c"});
+  checkSucceeded(x86);
+  CHECK(!x86.hasPrefix("-Xarch_"));
+  CHECK_EQ(deploymentTarget(x86), OSVersion(10, 8));
+  CHECK_EQ(x86.diagnostics, "");
+
+  const Run arm = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64", "-arch", "arm64", "-arch",
+                            "arm64e", "-c", "a.c"});
+  checkSucceeded(arm);
+  CHECK_EQ(versionMinFor(arm, "x86_64"), "10.13.0");
+  CHECK_EQ(versionMinFor(arm, "arm64"), "11.0.0");
+  CHECK_EQ(versionMinFor(arm, "arm64e"), "11.0.0");
+
+  const Run all = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64h", "-arch", "x86_64", "-arch",
+                            "arm64", "-c", "a.c"});
+  checkSucceeded(all);
+  CHECK_EQ(versionMinFor(all, "x86_64h"), "10.13.0");
+  CHECK_EQ(versionMinFor(all, "x86_64"), "10.13.0");
+  CHECK_EQ(versionMinFor(all, "arm64"), "11.0.0");
+
+  // With SDK 10.13, the default is 10.6, and x86_64h needs 10.8.
+  Installation old(Flavor::STABLE_SDK_10_13);
+  const Run x86Old = old.run("o64-clang", {"-arch", "x86_64", "-arch",
+                                           "x86_64h", "-c", "a.c"});
+  checkSucceeded(x86Old);
+  CHECK(!x86Old.hasPrefix("-Xarch_"));
+  CHECK_EQ(deploymentTarget(x86Old), OSVersion(10, 8));
+}
+
+TEST("the SDK 14 macro for each architecture") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+  inst.useClang("16.0.6");
+  const std::string macro = "-D__ENVIRONMENT_OS_VERSION_MIN_REQUIRED__=";
+
+  const Run run = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-arch", "x86_64", "-arch", "arm64", "-c", "a.c"});
+  checkSucceeded(run);
+  CHECK_EQ(countPrefix(run, macro), 2);
+  CHECK_EQ(run.allArgsAfter("-Xarch_x86_64"),
+           (StringVector{"-mmacosx-version-min=10.13.0", macro + "101300"}));
+  CHECK_EQ(run.allArgsAfter("-Xarch_arm64"),
+           (StringVector{"-mmacosx-version-min=11.0.0", macro + "110000"}));
+
+  const Run same = inst.run(inst.toolName("x86_64", "clang"),
+                            {"-arch", "x86_64", "-arch", "arm64",
+                             "-mmacosx-version-min=12.0", "-c", "a.c"});
+  checkSucceeded(same);
+  CHECK(!same.hasPrefix("-Xarch_"));
+  CHECK_EQ(same.count(macro + "120000"), 1);
+}
+
+// The SDK must have every target, and the C++ library must work with all of
+// them.
+TEST("the checks use the highest or the lowest target") {
+  Installation inst(Flavor::STABLE_SDK_14_5);
+  const std::string x86 = inst.toolName("x86_64", "clang");
+  const std::string x86XX = inst.toolName("x86_64", "clang++");
+
+  // The lowest: the SDK minimum. SDK 14.5 has none, so an SDK with the
+  // minimum 10.14 is made.
+  const std::string sdk = ut::tmpDir() + "/MacOSX14.5.sdk";
+  REQUIRE(ut::writeFile(sdk + "/SDKSettings.json",
+                        "{\"Version\": \"14.5\", \"SupportedTargets\": "
+                        "{\"macosx\": {\"MinimumDeploymentTarget\": "
+                        "\"10.14\"}}}"));
+  REQUIRE(ut::makeDirs(sdk + "/usr/include/c++/v1"));
+  checkFailed(inst.run(x86, {"-isysroot", sdk, "-arch", "x86_64", "-arch",
+                             "arm64", "-mmacosx-version-min=10.13", "-c",
+                             "a.c"},
+                       {"OSXCROSS_CHECK_MIN_DEPLOYMENT_TARGET=1"}),
+              "deployment target 10.13 is below the SDK minimum 10.14");
+
+  // The lowest: libc++ needs 10.7, and the warning below 10.6.
+  checkFailed(inst.run(x86XX, {"-stdlib=libc++", "-arch", "x86_64", "-arch",
+                               "arm64", "-mmacosx-version-min=10.6", "-c",
+                               "a.cpp"}),
+              "libc++ requires '-mmacosx-version-min=10.7' (or later)");
+  const Run old = inst.run(x86, {"-arch", "x86_64", "-arch", "arm64",
+                                 "-mmacosx-version-min=10.5", "-c", "a.c"});
+  checkSucceeded(old);
+  CHECK_CONTAINS(old.diagnostics, "deployment targets below macOS 10.6");
+  CHECK_EQ(versionMinFor(old, "arm64"), "11.0.0");
+
+  // The highest: the SDK maximum.
+  const Run highest = inst.run(x86, {"-arch", "x86_64", "-arch", "arm64",
+                                     "-mmacosx-version-min=14.5", "-c",
+                                     "a.c"});
+  checkSucceeded(highest);
+  checkFailed(inst.run(x86, {"-arch", "x86_64", "-arch", "arm64",
+                             "-Xarch_arm64", "-mmacosx-version-min=14.6",
+                             "-c", "a.c"}),
+              "deployment target 14.6 is above the SDK maximum 14.5.99");
+}
+
+// Before SDK 10.14, libc++ is the default from 10.9 on. The lowest target
+// decides.
+TEST("the C++ library is chosen by the lowest target") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  const Run run = inst.run("o64-clang++", {"-arch", "i386", "-arch", "x86_64",
+                                           "-mmacosx-version-min=10.9",
+                                           "-Xarch_i386",
+                                           "-mmacosx-version-min=10.8", "-c",
+                                           "a.cpp"});
+  checkSucceeded(run);
+  CHECK_EQ(versionMinFor(run, "i386"), "10.8.0");
+  CHECK_EQ(versionMinFor(run, "x86_64"), "10.9.0");
+  CHECK(run.has("-stdlib=libstdc++"));
+
+  const Run both = inst.run("o64-clang++", {"-arch", "i386", "-arch",
+                                            "x86_64",
+                                            "-mmacosx-version-min=10.9", "-c",
+                                            "a.cpp"});
+  checkSucceeded(both);
+  CHECK(both.has("-stdlib=libc++"));
+}
+
+// GCC builds one architecture, and the wrapper passes one target. It is
+// raised to what the architecture needs only for the default.
+TEST("GCC keeps an explicit target below 11.0 for arm64") {
+  Installation inst;
+  inst.installFakeGCC();
+
+  const Run run = inst.run("arm64-apple-darwin27.3-gcc",
+                           {"-mmacosx-version-min=10.13", "-c", "a.c"});
+  checkSucceeded(run);
+  CHECK(!run.hasPrefix("-Xarch_"));
+  CHECK_EQ(deploymentTarget(run), OSVersion(10, 13));
+  CHECK_EQ(countPrefix(run, "-mmacosx-version-min="), 1);
 }
 
 //

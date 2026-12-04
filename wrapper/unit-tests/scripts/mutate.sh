@@ -87,7 +87,7 @@ variant argument-parser-first-action programs/argument-parser.cpp \
   $'    case Kind::ACTION:\n      action = option;' \
   $'    case Kind::ACTION:\n      if (action)\n        break;\n      action = option;'
 
-variant m64-gives-arm64 tools/toolchain.cpp \
+variant m64-gives-arm64 tools/toolchain.h \
   'return bits == 64 ? Arch::X86_64 : arch;' \
   'return bits == 64 ? Arch::ARM64 : arch;'
 
@@ -212,7 +212,7 @@ variant libcxx-default-sdk-10.13 driver/target.cpp \
   '          sdk.version >= OSVersion(10, 13));'
 
 variant libcxx-no-dt-raise driver/target.cpp \
-  '      deploymentTarget = std::max(deploymentTarget, OSVersion(10, 7));' \
+  '      commonTarget = std::max(commonTarget, OSVersion(10, 7));' \
   ''
 
 variant unknown-compiler-gets-cxx-headers driver/target.cpp \
@@ -228,8 +228,8 @@ variant gcc-libstdcxx-env-not-set driver/target.cpp \
   '(void)isGCCLibstdcxx;'
 
 variant gcc-as-target-version-not-set driver/target.cpp \
-  $'    setenv("OSXCROSS_AS_TARGET_VERSION",\n           deploymentTarget.str().c_str(), 1);' \
-  '    (void)deploymentTarget;'
+  $'    setenv("OSXCROSS_AS_TARGET_VERSION",\n           archs[0].deploymentTarget.str().c_str(), 1);' \
+  ''
 
 variant gcc-sdkroot-not-passed driver/target.cpp \
   'setenv("SDKROOT", makeAbsolutePath(sdk.path).c_str(), 1);' \
@@ -244,12 +244,106 @@ variant intrinsic-path-legacy-form-dropped driver/target.cpp \
   ''
 
 variant xarch-stdlib-allowed driver/commandopts.cpp \
-  '"-stdlib=", "--stdlib", "-isysroot",' \
-  '"--stdlib", "-isysroot",'
+  '    cxxStdlib, isysroot, sysroot, noStandardHeaders, useGCCLibstdcxx,' \
+  '    isysroot, sysroot, noStandardHeaders, useGCCLibstdcxx,'
+
+variant xarch-target-options-allowed driver/commandopts.cpp \
+  'if (fun && selectsTarget(fun))' 'if (false)'
+
+variant xarch-target-equals-allowed driver/commandopts.cpp \
+  'if (!strncmp(arg, "-target=", 8))' 'if (false)'
+
+variant xarch-include-path-unchecked driver/commandopts.cpp \
+  $'      checkIncludePath(\n          {opt.target, opt.commandLine, entry->name, path, opt.args + 1});' \
+  '      (void)path;'
+
+variant xarch-version-min-passed-on driver/commandopts.cpp \
+  $'                                             targetOSValue});\n\n    return true;' \
+  $'                                             targetOSValue});\n\n    return passOn();'
+
+variant xarch-version-min-forwarded driver/commandopts.cpp \
+  'if (fun == versionMin || fun == targetOS) {' 'if (false) {'
+
+variant xarch-version-min-no-alias driver/commandopts.cpp \
+  'const Arch xarchArch = parseArch(opt.val);' \
+  'const Arch xarchArch = getArchName(parseArch(opt.val)) == std::string(opt.val) ? parseArch(opt.val) : Arch::UNKNOWN_ARCH;'
 
 variant xarch-note-dropped driver/commandopts.cpp \
   "note << \"osxcross applies '\"" \
   "note << \"osxcross uses '\""
+
+variant version-min-first-wins driver/target.cpp \
+  '      last = &option;' '      if (!last) last = &option;'
+
+# A deployment target for each architecture (Clang).
+
+variant arch-dt-default-raised-for-all driver/target.cpp \
+  $'    if (!isClang()) {\n      // Default to >= 11.0' \
+  $'    if (true) {\n      // Default to >= 11.0'
+
+variant arch-dt-not-raised driver/target.cpp \
+  $'    if (isClang())\n      target = std::max(target, getMinDeploymentTargetForArch(archTarget.arch));' \
+  ''
+
+variant arch-dt-family-warning-dropped driver/target.cpp \
+  $'      if (last->arch != Arch::UNKNOWN_ARCH)\n        xarchTargets.push_back(archTarget.arch);' \
+  ''
+
+variant arch-dt-families-differ driver/target.cpp \
+  '        first->deploymentTarget == second->deploymentTarget)' '        true)'
+
+variant arch-dt-unused-not-reported driver/target.cpp \
+  '    if (!used) {' '    if (false) {'
+
+variant arch-dt-other-x86_64-ignored driver/target.cpp \
+  'return x86Pair && !haveArch(optionArch);' 'return false;'
+
+variant arch-dt-triple-keeps-them driver/target.cpp \
+  $'    if (macosTripleVersion) {\n      if (versionMin &&' \
+  $'    if (false) {\n      if (versionMin &&'
+
+variant arch-dt-triple-warned-for-each driver/target.cpp \
+  '        tripleWarned = true;' ''
+
+variant arch-dt-with-mtargetos driver/target.cpp \
+  'if (targetOS && versionMin) {' 'if (false) {'
+
+variant arch-dt-mtargetos-with-triple driver/target.cpp \
+  'if (targetOS && commandLine.hasUserTriple() && !darwinTriple) {' \
+  'if (false) {'
+
+variant arch-dt-options-of-all-archs driver/target.cpp \
+  $'      if (!appliesTo(option.arch, archTarget.arch))\n        continue;\n' \
+  ''
+
+variant xarch-mtargetos-as-version-min driver/commandopts.cpp \
+  'const char *targetOSValue = fun == targetOS ? value : nullptr;' \
+  'const char *targetOSValue = nullptr;'
+
+variant arch-dt-sdk-max-uses-lowest driver/target.cpp \
+  'const OSVersion highestTarget = highestDeploymentTarget();' \
+  'const OSVersion highestTarget = lowestDeploymentTarget();'
+
+variant arch-dt-sdk-min-uses-highest driver/target.cpp \
+  'const OSVersion lowestTarget = lowestDeploymentTarget();' \
+  'const OSVersion lowestTarget = highestDeploymentTarget();'
+
+variant arch-dt-libcxx-default-not-lowest driver/target.cpp \
+  'OSVersion deploymentTarget = lowestDeploymentTarget();' \
+  'OSVersion deploymentTarget = highestDeploymentTarget();'
+
+variant arch-dt-always-xarch driver/target.cpp \
+  'if (std::equal(args.begin() + 1, args.end(), args.begin())) {' \
+  'if (false) {'
+
+variant arch-dt-outdated-warning-repeated driver/target.cpp \
+  'if (!outdatedClangWarned)' 'if (true)'
+
+variant gcc-libstdcxx-all-archs-passed driver/target.cpp \
+  '    archs.resize(1);' ''
+
+variant i386-max-sdk-10.14 tools/sdk.h \
+  'return OSVersion(10, 13);' 'return OSVersion(10, 14);'
 
 variant gcc-lgcc_s-for-new-sdk driver/target.cpp \
   'if (sdk.version <= OSVersion(10, 13)) {' \
