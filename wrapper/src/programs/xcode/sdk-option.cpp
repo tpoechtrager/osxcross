@@ -25,11 +25,11 @@
 #include <string>
 #include <vector>
 
-#include "target.h"
+#include "driver/target.h"
 #include "tools/sdk.h"
 #include "programs/xcode/sdk-option.h"
 
-using target::Target;
+using driver::target::Target;
 using tools::sdk::parseSDKName;
 
 namespace program {

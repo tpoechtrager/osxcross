@@ -13,15 +13,15 @@ wrapper/unit-tests/run.sh
 ```
 
 Test files in `tests/` generally follow the layout of `src/`, for example `programs/xcode/xcrun.cpp` in both directories.  
-Tests for the compiler wrapper (`src/main.cpp`, `src/tool-name.cpp`, `src/commandopts.cpp`, `src/target.cpp`) are grouped by topic in `tests/compiler/`.
+Tests for the compiler wrapper (`src/main.cpp` and `src/driver/`) are grouped by topic in `tests/driver/`.
 
 Test names start with the file path relative to `tests/`, with `.cpp` omitted, followed by the test description.  
-For example, `compiler/arch: one -arch` is in `tests/compiler/arch.cpp`. Pass part of a name to `run.sh` to filter tests.
+For example, `driver/arch: one -arch` is in `tests/driver/arch.cpp`. Pass part of a name to `run.sh` to filter tests.
 
 ```sh
 wrapper/unit-tests/run.sh plist             # all tests with "plist" in the name
-wrapper/unit-tests/run.sh compiler/         # all tests in tests/compiler/
-wrapper/unit-tests/run.sh compiler/arch:    # all tests in tests/compiler/arch.cpp
+wrapper/unit-tests/run.sh driver/           # all tests in tests/driver/
+wrapper/unit-tests/run.sh driver/arch:      # all tests in tests/driver/arch.cpp
 wrapper/unit-tests/run.sh --verbose xcrun   # also list each test that passes
 wrapper/unit-tests/run.sh --exclude=framework:  # all tests except those of tests/framework.cpp
 ```
@@ -74,12 +74,12 @@ For a platform limitation, skip the check on that platform and explain why in a 
 
 ## Driver tests
 
-`driver::Installation` creates an installation for the test with a link to the wrapper, fake SDKs and optional fake compilers.  
+`harness::Installation` creates an installation for the test with a link to the wrapper, fake SDKs and optional fake compilers.  
 The driver test runs the wrapper there. `Flavor` selects a wrapper build from the `Makefile` by build flavor and SDK.
 
 ```cpp
-driver::Installation inst(driver::Flavor::STABLE_SDK_10_13);
-const driver::Run run = inst.run("x86_64-apple-darwin17-clang++", {"-c", "a.cpp"});
+harness::Installation inst(harness::Flavor::STABLE_SDK_10_13);
+const harness::Run run = inst.run("x86_64-apple-darwin17-clang++", {"-c", "a.cpp"});
 checkSucceeded(run);
 CHECK(run.has("-stdlib=libstdc++"));
 CHECK_EQ(run.env("COMPILER_PATH"), inst.binDir());
@@ -92,7 +92,7 @@ CHECK_EQ(run.env("COMPILER_PATH"), inst.binDir());
 For dry runs, `framework/harness.cpp` configures `src/main.cpp` through three environment variables.  
 It sets `OSXCROSS_UNIT_TEST=2`, `OSXCROSS_PROG_NAME` and `OSXCROSS_UNIT_TEST_OUTPUT`.
 
-The compiler tests share the checks in `tests/compiler/compiler.h`.
+The tests of the compiler wrapper share the checks in `tests/driver/compiler.h`.
 
 ## Fixtures
 

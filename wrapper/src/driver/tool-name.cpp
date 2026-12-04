@@ -25,12 +25,13 @@
 #include <string>
 
 #include "tools/tools.h"
-#include "tool-name.h"
-#include "target.h"
+#include "driver/tool-name.h"
+#include "driver/target.h"
 
 using namespace tools;
-using namespace target;
+using namespace driver::target;
 
+namespace driver {
 namespace toolname {
 
 namespace {
@@ -126,3 +127,4 @@ void readCXXStdlib(Target &target) {
 }
 
 } // namespace toolname
+} // namespace driver

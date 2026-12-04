@@ -22,7 +22,7 @@
 #ifndef OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
 #define OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
 
-#include "target.h"
+#include "driver/target.h"
 
 namespace program {
 namespace xcode {
@@ -36,14 +36,14 @@ namespace xcode {
 // default SDK, and so does an empty -sdk. An empty SDKROOT or "/" counts as
 // not set. A name such as "macosx15.4" in -sdk or SDKROOT selects the
 // installed SDK of that name. Any other value is the SDK directory.
-bool determineSDK(target::Target &target, const char *sdkOption,
+bool determineSDK(driver::target::Target &target, const char *sdkOption,
                   bool quiet = false);
 
 // Determine the SDK for xcodebuild, only from -sdk (sdkOption): like Apple's
 // xcodebuild, SDKROOT and OSXCROSS_SDKROOT are not read. The values are those
 // of -sdk above; in addition, "//" selects the default SDK as well.
-bool determineSDKFromOption(target::Target &target, const char *sdkOption,
-                            bool quiet = false);
+bool determineSDKFromOption(driver::target::Target &target,
+                            const char *sdkOption, bool quiet = false);
 
 } // namespace xcode
 } // namespace program

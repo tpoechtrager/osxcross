@@ -29,14 +29,15 @@
 
 #include "tools/tools.h"
 #include "tools/response-file.h"
-#include "commandopts.h"
-#include "target.h"
+#include "driver/commandopts.h"
+#include "driver/target.h"
 #include "programs/programs.h"
-#include "upstream-compiler-option-tables/options.h"
+#include "driver/upstream-compiler-option-tables/options.h"
 
 using namespace tools;
-using namespace target;
+using namespace driver::target;
 
+namespace driver {
 namespace commandopts {
 
 namespace {
@@ -502,3 +503,4 @@ Parser options = {{
 } // unnamed namespace
 
 } // namespace commandopts
+} // namespace driver

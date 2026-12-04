@@ -28,7 +28,7 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 
 extern char **environ;

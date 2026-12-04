@@ -19,8 +19,8 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_COMMANDOPTS_H
-#define OSXCROSS_WRAPPER_COMMANDOPTS_H
+#ifndef OSXCROSS_WRAPPER_DRIVER_COMMANDOPTS_H
+#define OSXCROSS_WRAPPER_DRIVER_COMMANDOPTS_H
 
 #include <cstddef>
 #include <cstring>
@@ -29,11 +29,14 @@
 
 #include "tools/tools.h"
 
+namespace driver {
 namespace target {
 struct Target;
 } // namespace target
+} // namespace driver
 
 // Parsing of the compiler command line (parse() in commandopts.cpp).
+namespace driver {
 namespace commandopts {
 
 // How an option takes its value. Flags: JOINED | SEPARATE accepts "-Ifoo"
@@ -179,5 +182,6 @@ typedef OptParser<OptFun> Parser;
 bool parse(int argc, char **argv, target::Target &target);
 
 } // namespace commandopts
+} // namespace driver
 
-#endif // OSXCROSS_WRAPPER_COMMANDOPTS_H
+#endif // OSXCROSS_WRAPPER_DRIVER_COMMANDOPTS_H

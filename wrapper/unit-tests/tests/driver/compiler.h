@@ -20,8 +20,8 @@
  ***********************************************************************/
 
 
-#ifndef OSXCROSS_UNIT_TESTS_TESTS_COMPILER_COMPILER_H
-#define OSXCROSS_UNIT_TESTS_TESTS_COMPILER_COMPILER_H
+#ifndef OSXCROSS_UNIT_TESTS_TESTS_DRIVER_COMPILER_H
+#define OSXCROSS_UNIT_TESTS_TESTS_DRIVER_COMPILER_H
 
 // Tool names and checks that the tests of the compiler wrapper share.
 
@@ -32,7 +32,7 @@
 #include "tests/toolchain-text.h"
 #include "tools/toolchain.h"
 
-namespace driver {
+namespace harness {
 
 const char *const Clang = "x86_64-apple-darwin27.3-clang";
 const char *const ClangXX = "x86_64-apple-darwin27.3-clang++";
@@ -100,6 +100,6 @@ inline size_t linesWith(const Run &run, const std::string &text) {
   return count;
 }
 
-} // namespace driver
+} // namespace harness
 
-#endif // OSXCROSS_UNIT_TESTS_TESTS_COMPILER_COMPILER_H
+#endif // OSXCROSS_UNIT_TESTS_TESTS_DRIVER_COMPILER_H

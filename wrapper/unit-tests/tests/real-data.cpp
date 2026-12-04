@@ -44,7 +44,7 @@
 #include "tools/toolchain.h"
 #include "tools/tools.h"
 
-using namespace driver;
+using namespace harness;
 
 namespace {
 

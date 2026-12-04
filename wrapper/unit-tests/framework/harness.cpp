@@ -35,7 +35,7 @@
 
 extern char **environ;
 
-namespace driver {
+namespace harness {
 
 namespace {
 
@@ -579,4 +579,4 @@ ut::RunResult Installation::exec(const std::string &name,
   return result;
 }
 
-} // namespace driver
+} // namespace harness

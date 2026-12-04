@@ -250,8 +250,9 @@ HEADER = """\
 //   in commandopts.cpp; generate.py leaves them out. After adding an
 //   option to commandopts.cpp, run generate.py again.
 
-#include "upstream-compiler-option-tables/options.h"
+#include "driver/upstream-compiler-option-tables/options.h"
 
+namespace driver {
 namespace commandopts {
 
 """
@@ -294,7 +295,7 @@ def main():
               ("PassthroughClangOptions", "Clang only", entries(clang_only)),
               ("PassthroughGCCOptions", "GCC only", entries(gcc_only)))
     out.append("\n".join(table(*t) for t in tables))
-    out.append("\n} // namespace commandopts\n")
+    out.append("\n} // namespace commandopts\n} // namespace driver\n")
 
     spellings = list(both) + list(clang_only) + list(gcc_only)
     duplicates = sorted({s for s in spellings if spellings.count(s) > 1} |

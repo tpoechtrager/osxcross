@@ -617,23 +617,23 @@ TEST("the reporter writes the line of a passed test only if it is verbose") {
 }
 
 TEST("a filter that ends with a colon selects a suite") {
-  const std::string name = "compiler/arch: one -arch";
+  const std::string name = "driver/arch: one -arch";
   CHECK(ut::nameMatches(name, {}));
   CHECK(ut::nameMatches(name, {"one -arch"}));
-  CHECK(ut::nameMatches(name, {"compiler/"}));
-  CHECK(ut::nameMatches(name, {"compiler/arch:"}));
+  CHECK(ut::nameMatches(name, {"driver/"}));
+  CHECK(ut::nameMatches(name, {"driver/arch:"}));
   CHECK(ut::nameMatches(name, {"arch:"}));
   CHECK(!ut::nameMatches(name, {"rch:"}));
-  CHECK(!ut::nameMatches(name, {"compiler:"}));
-  CHECK(!ut::nameMatches(name, {"compiler/arc:"}));
+  CHECK(!ut::nameMatches(name, {"driver:"}));
+  CHECK(!ut::nameMatches(name, {"driver/arc:"}));
   CHECK(!ut::nameMatches(name, {"-arch:"}));
-  CHECK(ut::nameMatches(name, {"nothing", "compiler/arch:"}));
+  CHECK(ut::nameMatches(name, {"nothing", "driver/arch:"}));
 }
 
 TEST("the suite of a test is the path of its file below tests") {
   const std::string root = ut::sourceDir();
-  CHECK_EQ(ut::suiteOfFile(root + "/tests/compiler/arch.cpp"),
-           "compiler/arch");
+  CHECK_EQ(ut::suiteOfFile(root + "/tests/driver/arch.cpp"),
+           "driver/arch");
   CHECK_EQ(ut::suiteOfFile(root + "/tests/framework.cpp"), "framework");
   CHECK_EQ(ut::suiteOfFile(root + "/framework/x.cpp"), "framework/x");
 }
@@ -1434,7 +1434,7 @@ TEST("a result record with a wrong field is malformed") {
 //
 
 TEST("a dry run of the wrapper fails if it cannot write its output") {
-  driver::Installation inst;
+  harness::Installation inst;
   const std::string tool = inst.toolName("x86_64", "clang");
   std::vector<std::string> paths = {inst.workDir() + "/missing/command"};
 
@@ -1443,7 +1443,7 @@ TEST("a dry run of the wrapper fails if it cannot write its output") {
 
   for (const std::string &path : paths) {
     ut::Context context(path);
-    const driver::Run run =
+    const harness::Run run =
         inst.run(tool, {"-c", "a.c"}, {"OSXCROSS_UNIT_TEST_OUTPUT=" + path});
     CHECK_EQ(run.proc.exitCode, 1);
     CHECK_CONTAINS(run.diagnostics, "cannot write '" + path + "'");
@@ -1455,9 +1455,9 @@ namespace {
 
 // A dry run that can write all of its output but the last variable.
 void runWithCutOffOutput() {
-  driver::Installation inst;
+  harness::Installation inst;
   const std::string tool = inst.toolName("x86_64", "clang");
-  const driver::Run full = inst.run(tool, {"-c", "a.c"});
+  const harness::Run full = inst.run(tool, {"-c", "a.c"});
   REQUIRE(full.hasCommand);
 
   std::string data;

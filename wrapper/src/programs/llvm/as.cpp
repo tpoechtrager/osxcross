@@ -29,7 +29,7 @@
 #include "tools/tools.h"
 #include "tools/process.h"
 #include "tools/response-file.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 #include "programs/xcode/sdk-option.h"
 
@@ -44,7 +44,7 @@ using tools::process::printExecProgramArgs;
 // This assembler wrapper is specific to the LLVM build flavor. It translates
 // Darwin as(1) arguments for Clang's integrated assembler and must not be used
 // by the cctools-based stable or latest flavors.
-int as(int argc, char **argv, target::Target &target) {
+int as(int argc, char **argv, driver::target::Target &target) {
   if (!target.buildFlavor.isLLVM()) {
     err << "as: This wrapper is only intended to be used "
         << "with the OSXCross build flavor LLVM."

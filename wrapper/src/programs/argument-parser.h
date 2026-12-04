@@ -25,13 +25,15 @@
 #include <cassert>
 #include <vector>
 
+namespace driver {
 namespace target {
 struct Target;
-}
+} // namespace target
+} // namespace driver
 
 namespace program {
 
-using target::Target;
+using driver::target::Target;
 
 // Reads the command line of a program and runs the handlers of its options.
 struct ArgumentParser {

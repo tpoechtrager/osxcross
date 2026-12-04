@@ -241,7 +241,7 @@ bool checkContains(const char *file, int line, const char *exprText,
 
 // TEST("name") { ... }
 // The name of the suite is the path of the file below tests/ without the
-// extension, so the test is listed as "compiler/arch: name".
+// extension, so the test is listed as "driver/arch: name".
 #define TEST(name) UT_DEFINE_TEST(name, nullptr)
 
 // A test of a known bug. It checks the correct behavior, so it fails until the

@@ -64,9 +64,10 @@ endif
 
 SRCS= \
  main.cpp \
- commandopts.cpp \
- tool-name.cpp \
- upstream-compiler-option-tables/options.cpp \
+ driver/commandopts.cpp \
+ driver/tool-name.cpp \
+ driver/target.cpp \
+ driver/upstream-compiler-option-tables/options.cpp \
  tools/tools.cpp \
  tools/json.cpp \
  tools/plist.cpp \
@@ -75,7 +76,6 @@ SRCS= \
  tools/build-config.cpp \
  tools/toolchain.cpp \
  tools/sdk.cpp \
- target.cpp \
  programs/programs.cpp \
  programs/argument-parser.cpp \
  programs/osxcross/osxcross-version.cpp \

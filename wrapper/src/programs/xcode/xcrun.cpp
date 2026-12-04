@@ -29,13 +29,13 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 #include "programs/argument-parser.h"
 #include "programs/xcode/sdk-option.h"
 
 using namespace tools;
-using namespace target;
+using namespace driver::target;
 
 namespace program {
 namespace xcode {

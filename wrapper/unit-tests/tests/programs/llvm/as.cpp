@@ -29,7 +29,7 @@
 #include "framework/harness.h"
 #include "framework/test.h"
 
-using namespace driver;
+using namespace harness;
 
 namespace {
 

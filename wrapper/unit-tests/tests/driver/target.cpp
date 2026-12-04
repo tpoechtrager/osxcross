@@ -1,6 +1,6 @@
 /***********************************************************************
  *  OSXCross Compiler Wrapper                                          *
- *  Copyright (C) 2014-2026 by Thomas Poechtrager                      *
+ *  Copyright (C) 2026 by Thomas Poechtrager                           *
  *  t.poechtrager@gmail.com                                            *
  *                                                                     *
  *  This program is free software; you can redistribute it and/or      *
@@ -19,23 +19,57 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
-#define OSXCROSS_WRAPPER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
+// What the Target says about its compiler.
 
-#include <vector>
+#include "framework/test.h"
+#include "driver/target.h"
+#include "tools/toolchain.h"
 
-#include "commandopts.h"
+using namespace tools::toolchain;
 
-namespace commandopts {
+TEST("Target tells Clang from GCC") {
+  driver::target::Target t;
 
-// The options that take a value in the following argument(s): of both
-// compilers, of Clang only and of GCC only. The wrapper does nothing with
-// them; it only needs them to skip their values while parsing (see
-// options.cpp).
-extern const std::vector<Parser::Option> PassthroughCompilerOptions;
-extern const std::vector<Parser::Option> PassthroughClangOptions;
-extern const std::vector<Parser::Option> PassthroughGCCOptions;
+  t.compiler = Compiler::CLANG;
+  CHECK(t.isClang());
+  CHECK(!t.isGCC());
+  CHECK(t.isKnownCompiler());
 
-} // namespace commandopts
+  t.compiler = Compiler::CLANGXX;
+  CHECK(t.isClang());
+  CHECK(!t.isGCC());
 
-#endif // OSXCROSS_WRAPPER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
+  t.compiler = Compiler::GCC;
+  CHECK(!t.isClang());
+  CHECK(t.isGCC());
+  CHECK(t.isKnownCompiler());
+
+  t.compiler = Compiler::GXX;
+  CHECK(!t.isClang());
+  CHECK(t.isGCC());
+
+  t.compiler = Compiler::UNKNOWN_COMPILER;
+  CHECK(!t.isClang());
+  CHECK(!t.isGCC());
+  CHECK(!t.isKnownCompiler());
+}
+
+TEST("Target::isCXX") {
+  driver::target::Target t;
+
+  t.compiler = Compiler::CLANG;
+  CHECK(!t.isCXX());
+  t.compiler = Compiler::CLANGXX;
+  CHECK(t.isCXX());
+  t.compiler = Compiler::GCC;
+  CHECK(!t.isCXX());
+  t.compiler = Compiler::GXX;
+  CHECK(t.isCXX());
+
+  // An unknown compiler is C++ if its name says so.
+  t.compiler = Compiler::UNKNOWN_COMPILER;
+  t.compilerName = "icpc++";
+  CHECK(t.isCXX());
+  t.compilerName = "icc";
+  CHECK(!t.isCXX());
+}

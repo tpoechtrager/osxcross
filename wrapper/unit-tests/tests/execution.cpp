@@ -30,7 +30,7 @@
 #include "framework/test.h"
 #include "tools/tools.h"
 
-using namespace driver;
+using namespace harness;
 
 namespace {
 

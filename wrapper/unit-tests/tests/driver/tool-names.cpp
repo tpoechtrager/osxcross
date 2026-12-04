@@ -26,9 +26,9 @@
 
 #include "framework/harness.h"
 #include "framework/test.h"
-#include "tests/compiler/compiler.h"
+#include "tests/driver/compiler.h"
 
-using namespace driver;
+using namespace harness;
 
 TEST("the name gives the architecture") {
   Installation inst;

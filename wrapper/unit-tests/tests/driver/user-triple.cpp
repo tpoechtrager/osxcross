@@ -31,10 +31,10 @@
 
 #include "framework/harness.h"
 #include "framework/test.h"
-#include "tests/compiler/compiler.h"
+#include "tests/driver/compiler.h"
 #include "tools/toolchain.h"
 
-using namespace driver;
+using namespace harness;
 using tools::toolchain::OSVersion;
 
 namespace {

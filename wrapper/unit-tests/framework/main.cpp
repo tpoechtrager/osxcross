@@ -241,7 +241,7 @@ int main(int argc, char **argv) {
                    "  A filter is a part of a test name; several filters "
                    "select the tests that match any of them.\n"
                    "  A filter that ends with ':' selects a suite, for "
-                   "example 'compiler/arch:' or 'arch:'.\n"
+                   "example 'driver/arch:' or 'arch:'.\n"
                    "  --exclude=filter leaves out the tests that the filter "
                    "selects, also from\n"
                    "  those that the other filters select; it may be given "

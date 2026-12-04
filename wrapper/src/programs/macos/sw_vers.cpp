@@ -27,11 +27,11 @@
 #include <sstream>
 
 #include "tools/tools.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 
 using namespace tools;
-using namespace target;
+using namespace driver::target;
 
 namespace program {
 namespace macos {

@@ -28,11 +28,15 @@ More rules:
 - **"stdlib"** is one word, as in the option `-stdlib=`: `Stdlib`,
   `getStdlibString()`, `stdlibName`.
 - **Namespaces follow the directories:** the code in `tools/` is in
-  `tools`, the code in `programs/` in `program`, and a subdirectory such
-  as `programs/xcode/` in `program::xcode`. Each file in `tools/` except
-  `tools.h` and `tools.cpp` has a namespace of its own, named after the
+  `tools`, the code in `driver/` in `driver`, the code in `programs/` in
+  `program`, and a subdirectory such as `programs/xcode/` in
+  `program::xcode`. Each file in `tools/` except `tools.h` and `tools.cpp`,
+  and each file in `driver/`, has a namespace of its own, named after the
   file without hyphens: `tools/json.h` is `tools::json`,
-  `tools/response-file.h` is `tools::responsefile`.
+  `tools/response-file.h` is `tools::responsefile`, `driver/tool-name.h`
+  is `driver::toolname`. The tables in
+  `driver/upstream-compiler-option-tables/` are part of
+  `driver::commandopts`.
 - **Members have no marker** (no `m_` prefix, no `_` suffix).
 - **"unknown" enumerators** carry the name of their enum, so that the
   unscoped enums do not clash in a namespace.
@@ -81,9 +85,9 @@ Exceptions:
 ## Option tables
 
 When you add an option to the wrapper's own table in
-`src/commandopts.cpp` or remove one from it, regenerate
-`src/upstream-compiler-option-tables/options.cpp` with `generate.py` in
-the same commit. An option may be in only one table, so the script leaves
+`src/driver/commandopts.cpp` or remove one from it, regenerate
+`src/driver/upstream-compiler-option-tables/options.cpp` with
+`generate.py` in the same commit. An option may be in only one table, so the script leaves
 the wrapper's own options out of the Clang and GCC tables. Use the sources
 of the Clang and GCC versions named at the top of `options.cpp`.
 

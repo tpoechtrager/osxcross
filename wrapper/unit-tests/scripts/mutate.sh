@@ -91,10 +91,10 @@ variant m64-gives-arm64 tools/toolchain.cpp \
   'return bits == 64 ? Arch::X86_64 : arch;' \
   'return bits == 64 ? Arch::ARM64 : arch;'
 
-variant lld-for-every-call target.cpp \
+variant lld-for-every-call driver/target.cpp \
   'if (buildFlavor.isLLVM() && linking)' 'if (buildFlavor.isLLVM())'
 
-variant empty-linker-version-passed-on target.cpp \
+variant empty-linker-version-passed-on driver/target.cpp \
   'if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])' \
   'if (linkerVersion)'
 
@@ -110,7 +110,7 @@ variant xcrun-status-1 programs/xcode/xcrun.cpp \
 variant darwin-19-mapping tools/toolchain.cpp \
   'return OSVersion(10, major - 4);' 'return OSVersion(10, major - 5);'
 
-variant passthrough-tables-swapped commandopts.cpp \
+variant passthrough-tables-swapped driver/commandopts.cpp \
   $'  if (target.isClang())\n    options.add(PassthroughClangOptions);' \
   $'  if (target.isClang())\n    options.add(PassthroughGCCOptions);'
 
@@ -182,7 +182,7 @@ variant pkg-config-libdir-always-empty programs/host/pkg-config.cpp \
   'if (!getenv("PKG_CONFIG_LIBDIR"))' \
   'if (true)'
 
-variant sdk-search-dir-ignored target.cpp \
+variant sdk-search-dir-ignored driver/target.cpp \
   'if (sdkSearchDir && sdkSearchDir[0]) {' \
   'if (false) {'
 
@@ -194,7 +194,7 @@ variant process-signal-not-raised-again tools/process.cpp \
   '    raise(sig);' \
   '    (void)sig;'
 
-variant tool-name-cc-is-not-clang tool-name.cpp \
+variant tool-name-cc-is-not-clang driver/tool-name.cpp \
   'target.compiler = getDefaultCompilerIdentifier();
     target.compilerName = getDefaultCompilerName();' \
   'target.compiler = getDefaultCXXCompilerIdentifier();
@@ -203,19 +203,19 @@ variant tool-name-cc-is-not-clang tool-name.cpp \
 # The default C++ library, the environment of the compiler and the checks of
 # the version of Clang.
 
-variant libcxx-default-dt-10.8 target.cpp \
+variant libcxx-default-dt-10.8 driver/target.cpp \
   '(deploymentTarget >= OSVersion(10, 9) ||' \
   '(deploymentTarget >= OSVersion(10, 8) ||'
 
-variant libcxx-default-sdk-10.13 target.cpp \
+variant libcxx-default-sdk-10.13 driver/target.cpp \
   '          sdk.version >= OSVersion(10, 14));' \
   '          sdk.version >= OSVersion(10, 13));'
 
-variant libcxx-no-dt-raise target.cpp \
+variant libcxx-no-dt-raise driver/target.cpp \
   '      deploymentTarget = std::max(deploymentTarget, OSVersion(10, 7));' \
   ''
 
-variant unknown-compiler-gets-cxx-headers target.cpp \
+variant unknown-compiler-gets-cxx-headers driver/target.cpp \
   $'  if (isClang() || isGCC()) {\n    switch (stdlib) {' \
   $'  if (true) {\n    switch (stdlib) {'
 
@@ -223,47 +223,47 @@ variant compiler-path-not-set main.cpp \
   '  prependEnvVariable("COMPILER_PATH", target.execDir);' \
   '  (void)target.execDir;'
 
-variant gcc-libstdcxx-env-not-set target.cpp \
+variant gcc-libstdcxx-env-not-set driver/target.cpp \
   'setenv("OSXCROSS_GCC_LIBSTDCXX", "1", 1);' \
   '(void)isGCCLibstdcxx;'
 
-variant gcc-as-target-version-not-set target.cpp \
+variant gcc-as-target-version-not-set driver/target.cpp \
   $'    setenv("OSXCROSS_AS_TARGET_VERSION",\n           deploymentTarget.str().c_str(), 1);' \
   '    (void)deploymentTarget;'
 
-variant gcc-sdkroot-not-passed target.cpp \
+variant gcc-sdkroot-not-passed driver/target.cpp \
   'setenv("SDKROOT", makeAbsolutePath(sdk.path).c_str(), 1);' \
   '(void)sdk;'
 
-variant intrinsics-first-version-wins target.cpp \
+variant intrinsics-first-version-wins driver/target.cpp \
   'if (!intrinDir.empty() && cv > bestVersion) {' \
   'if (!intrinDir.empty() && bestVersion == ClangVersion()) {'
 
-variant intrinsic-path-legacy-form-dropped target.cpp \
+variant intrinsic-path-legacy-form-dropped driver/target.cpp \
   '    dirs.push_back(clangBinDir + intrinsicPathOption);' \
   ''
 
-variant xarch-stdlib-allowed commandopts.cpp \
+variant xarch-stdlib-allowed driver/commandopts.cpp \
   '"-stdlib=", "--stdlib", "-isysroot",' \
   '"--stdlib", "-isysroot",'
 
-variant xarch-note-dropped commandopts.cpp \
+variant xarch-note-dropped driver/commandopts.cpp \
   "note << \"osxcross applies '\"" \
   "note << \"osxcross uses '\""
 
-variant gcc-lgcc_s-for-new-sdk target.cpp \
+variant gcc-lgcc_s-for-new-sdk driver/target.cpp \
   'if (sdk.version <= OSVersion(10, 13)) {' \
   'if (sdk.version <= OSVersion(99, 0)) {'
 
-variant gcc-header-gets-no-compact-unwind target.cpp \
+variant gcc-header-gets-no-compact-unwind driver/target.cpp \
   'if (!buildFlavor.isLLVM() && !isGCH())' \
   'if (!buildFlavor.isLLVM())'
 
-variant gcc-header-gets-static-runtime target.cpp \
+variant gcc-header-gets-static-runtime driver/target.cpp \
   '} else if (stdlib != Stdlib::LIBCXX && !isGCH() &&' \
   '} else if (stdlib != Stdlib::LIBCXX &&'
 
-variant macports-pkgconfig-no-colon target.cpp \
+variant macports-pkgconfig-no-colon driver/target.cpp \
   $'    if (!path.empty())\n      path += \':\';' \
   $'    if (!path.empty())\n      path += \' \';'
 
@@ -273,11 +273,11 @@ variant sw-vers-invalid-version-not-sdk programs/macos/sw_vers.cpp \
 variant xcodebuild-nonstring-kept programs/xcode/xcodebuild.cpp \
   'values.erase(root.keys[i]);' '(void)i;'
 
-variant clang-10.16-threshold-13 target.cpp \
+variant clang-10.16-threshold-13 driver/target.cpp \
   'if (isClang() && clangVersion < ClangVersion(11, 0) &&' \
   'if (isClang() && clangVersion < ClangVersion(13, 0) &&'
 
-variant sdk14-macro-threshold-18 target.cpp \
+variant sdk14-macro-threshold-18 driver/target.cpp \
   'sdk.version >= OSVersion(14, 0) && clangVersion < ClangVersion(17, 0)' \
   'sdk.version >= OSVersion(14, 0) && clangVersion < ClangVersion(18, 0)'
 

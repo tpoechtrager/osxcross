@@ -19,30 +19,25 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_TOOL_NAME_H
-#define OSXCROSS_WRAPPER_TOOL_NAME_H
+#ifndef OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
+#define OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
 
-namespace target {
-struct Target;
-} // namespace target
+#include <vector>
 
-// The tool name is the name the wrapper was called as, such as
-// x86_64-apple-darwin24.4-clang++-libc++, o64-gcc or o64.
-namespace toolname {
+#include "driver/commandopts.h"
 
-// Reads the target and the compiler from the tool name: sets target.triple
-// (with programName, the part after the target, such as "clang++-libc++"),
-// target.compiler and target.compilerName. Returns false after an error if
-// the name has no target.
-bool read(const char *toolName, target::Target &target);
+namespace driver {
+namespace commandopts {
 
-// Splits the C++ library off target.compilerName: clang++-libc++ becomes
-// clang++ with libc++, -stdc++ selects libstdc++ and -gstdc++ the libstdc++
-// of ./build_gcc.sh. Call it after the options were parsed: -stdlib= and
-// -foc-use-gcc-libstdc++ win over the name, and -stdlib=default leaves the
-// choice to it.
-void readCXXStdlib(target::Target &target);
+// The options that take a value in the following argument(s): of both
+// compilers, of Clang only and of GCC only. The wrapper does nothing with
+// them; it only needs them to skip their values while parsing (see
+// options.cpp).
+extern const std::vector<Parser::Option> PassthroughCompilerOptions;
+extern const std::vector<Parser::Option> PassthroughClangOptions;
+extern const std::vector<Parser::Option> PassthroughGCCOptions;
 
-} // namespace toolname
+} // namespace commandopts
+} // namespace driver
 
-#endif // OSXCROSS_WRAPPER_TOOL_NAME_H
+#endif // OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H

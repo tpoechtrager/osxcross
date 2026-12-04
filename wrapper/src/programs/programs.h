@@ -27,13 +27,15 @@
 
 #include "tools/process.h"
 
+namespace driver {
 namespace target {
 struct Target;
-}
+} // namespace target
+} // namespace driver
 
 namespace program {
 
-using target::Target;
+using driver::target::Target;
 
 // A program the wrapper provides: either a built-in function or an LLVM
 // tool that is executed with the same arguments.

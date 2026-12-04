@@ -32,7 +32,7 @@
 namespace ut {
 
 struct TestCase {
-  std::string name;  // with the suite: "compiler/arch: one -arch"
+  std::string name;  // with the suite: "driver/arch: one -arch"
   std::string xfail; // empty for a normal test, otherwise the bug
   void (*function)();
   std::string file;
@@ -91,7 +91,7 @@ std::string suiteOfFile(const std::string &file);
 std::string displayPath(const std::string &path);
 
 // True if the name is selected by one of the filters, or if there is none. A
-// filter that ends with ':' selects a suite, as in "compiler/arch:" or "arch:"
+// filter that ends with ':' selects a suite, as in "driver/arch:" or "arch:"
 // for the last part of its path; another filter is a part of the name.
 bool nameMatches(const std::string &name,
                  const std::vector<std::string> &filters);

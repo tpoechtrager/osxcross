@@ -27,7 +27,7 @@
 
 #include <cstddef>
 
-namespace driver {
+namespace harness {
 
 struct VariantInfo {
   const char *name;                    // "stable-sdk27.3"
@@ -42,6 +42,6 @@ struct VariantInfo {
 extern const VariantInfo Variants[];
 extern const size_t VariantCount;
 
-} // namespace driver
+} // namespace harness
 
 #endif // OSXCROSS_UNIT_TESTS_FRAMEWORK_VARIANTS_H

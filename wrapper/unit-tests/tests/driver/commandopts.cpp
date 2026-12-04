@@ -19,17 +19,17 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-// commandopts::OptParser: finding the option that an argument of the compiler
-// belongs to, and how the option takes its value.
+// driver::commandopts::OptParser: finding the option that an argument of the
+// compiler belongs to, and how the option takes its value.
 
 #include <string>
 #include <vector>
 
-#include "commandopts.h"
+#include "driver/commandopts.h"
 #include "framework/files.h"
 #include "framework/test.h"
 
-using namespace commandopts;
+using namespace driver::commandopts;
 
 namespace {
 

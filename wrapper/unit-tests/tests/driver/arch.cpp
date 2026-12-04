@@ -28,9 +28,9 @@
 
 #include "framework/harness.h"
 #include "framework/test.h"
-#include "tests/compiler/compiler.h"
+#include "tests/driver/compiler.h"
 
-using namespace driver;
+using namespace harness;
 
 //
 // -arch, -m64 and friends

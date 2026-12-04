@@ -31,7 +31,7 @@
 #include "tools/tools.h"
 #include "tools/process.h"
 #include "tools/response-file.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 
 namespace program {
@@ -44,7 +44,7 @@ using tools::process::printExecProgramArgs;
 // This linker wrapper is specific to the LLVM build flavor. It translates
 // Apple ld64 arguments for ld64.lld and must not be used by the cctools-based
 // stable or latest flavors.
-int ld(int argc, char **argv, target::Target &target) {
+int ld(int argc, char **argv, driver::target::Target &target) {
   if (!target.buildFlavor.isLLVM()) {
     err << "ld: This wrapper is only intended to be used "
         << "with the OSXCross build flavor LLVM."

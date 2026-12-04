@@ -45,7 +45,7 @@
 #include "framework/process.h"
 #include "framework/test.h"
 
-namespace driver {
+namespace harness {
 
 typedef std::vector<std::string> StringVector;
 
@@ -205,6 +205,6 @@ private:
   Flavor flavor;
 };
 
-} // namespace driver
+} // namespace harness
 
 #endif // OSXCROSS_UNIT_TESTS_FRAMEWORK_HARNESS_H

@@ -26,7 +26,7 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
-#include "target.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 
 namespace program {
@@ -35,7 +35,7 @@ namespace llvm {
 using tools::err;
 using tools::process::execProgram;
 
-int lipo(int argc, char **argv, target::Target &target) {
+int lipo(int argc, char **argv, driver::target::Target &target) {
   if (!target.buildFlavor.isLLVM()) {
     err << "lipo: This wrapper is only intended to be used "
         << "with the OSXCross build flavor LLVM."
@@ -46,7 +46,7 @@ int lipo(int argc, char **argv, target::Target &target) {
   std::string executable;
 
   if (!getenv("OSXCROSS_FORCE_LLVM_LIPO"))
-    executable = target::findExecutableInPath("osxcross-cctools-lipo");
+    executable = driver::target::findExecutableInPath("osxcross-cctools-lipo");
 
   if (executable.empty())
     executable = "llvm-lipo";

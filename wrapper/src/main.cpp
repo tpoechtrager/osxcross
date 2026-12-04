@@ -34,13 +34,13 @@
 #include "tools/tools.h"
 #include "tools/process.h"
 #include "tools/response-file.h"
-#include "commandopts.h"
-#include "tool-name.h"
-#include "target.h"
+#include "driver/commandopts.h"
+#include "driver/tool-name.h"
+#include "driver/target.h"
 #include "programs/programs.h"
 
 using namespace tools;
-using namespace target;
+using namespace driver::target;
 
 int unitTest = 0;
 int debug = 0;
@@ -158,7 +158,7 @@ int main(int argc, char **argv) {
   if (auto *prog = program::getProg(toolName))
     (*prog)(argc, argv, target);
 
-  if (!toolname::read(toolName, target))
+  if (!driver::toolname::read(toolName, target))
     return 1;
 
   // A program with a target, such as x86_64-apple-darwin24.4-xcrun.
@@ -169,10 +169,10 @@ int main(int argc, char **argv) {
     warn << "this wrapper was built for target "
          << "'" << getDefaultTarget() << "'" << warn.endl();
 
-  if (!commandopts::parse(argc, argv, target))
+  if (!driver::commandopts::parse(argc, argv, target))
     return 1;
 
-  toolname::readCXXStdlib(target);
+  driver::toolname::readCXXStdlib(target);
 
   if (!target.setup())
     return 1;

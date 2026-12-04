@@ -32,8 +32,9 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
-#include "target.h"
+#include "driver/target.h"
 
+namespace driver {
 namespace target {
 
 Target::Target()
@@ -1313,3 +1314,4 @@ bool Target::setup() {
   return true;
 }
 } // namespace target
+} // namespace driver

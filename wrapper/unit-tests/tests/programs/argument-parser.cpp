@@ -29,12 +29,12 @@
 #include "framework/files.h"
 #include "framework/test.h"
 #include "programs/argument-parser.h"
-#include "target.h"
+#include "driver/target.h"
 
 using program::ArgumentParser;
 using Kind = ArgumentParser::Kind;
 using Value = ArgumentParser::Value;
-using target::Target;
+using driver::target::Target;
 
 namespace {
 
