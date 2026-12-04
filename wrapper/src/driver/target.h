@@ -31,7 +31,15 @@
 #include "tools/sdk.h"
 
 namespace driver {
+namespace commandopts {
+struct CommandLine;
+} // namespace commandopts
+} // namespace driver
+
+namespace driver {
 namespace target {
+
+using commandopts::CommandLine;
 
 using namespace tools;
 using namespace buildconfig;
@@ -79,9 +87,8 @@ struct Target {
   };
 
   // The SDK sources of the compiler and the tools around it, in this order:
-  // -isysroot and --sysroot (commandLineIsysroot, commandLineSysroot; empty
-  // outside the compiler), extra (such as -syslibroot of the ld shim),
-  // SDKROOT as Apple's clang reads it, OSXCROSS_SDKROOT.
+  // extra (-isysroot and --sysroot of the compiler, -syslibroot of the ld
+  // shim), SDKROOT as Apple's clang reads it, OSXCROSS_SDKROOT.
   std::vector<SDKSource>
   compilerSDKSources(std::vector<SDKSource> extra = {}) const;
 
@@ -119,14 +126,12 @@ struct Target {
   // Prints an error and returns false if one of archs is not among the
   // architectures that build.sh set for the compiler.
   bool checkArchsAreSupported();
-  void addArch(const Arch arch);
   bool haveArch(const Arch arch);
 
   bool hasLibCXX() const;
   bool libCXXIsDefaultCXXLib() const;
 
   bool isCXX();
-  bool isGCH();
 
   bool isClang() const;
   bool isGCC() const;
@@ -139,8 +144,9 @@ struct Target {
   std::string buildToolPath(const AppleTriple &toolTriple,
                             const std::string &tool) const;
 
-  void setCompilerPath();
-  bool findClangIntrinsicHeadersAndVersion(std::string &path);
+  void setCompilerPath(const CommandLine &commandLine);
+  bool findClangIntrinsicHeadersAndVersion(const CommandLine &commandLine,
+                                           std::string &path);
 
   // <execDir>/.., where ./build_gcc.sh installs GCC. Not relative to the
   // SDK: an SDK given with -isysroot and the like can be anywhere.
@@ -167,7 +173,14 @@ struct Target {
   void addMaybeUnusedArgs(StringVector &dest, const StringVector &args);
   void addMaybeUnusedWrapperArgs(const StringVector &args);
   void addMaybeUnusedWrapperArg(const std::string &arg);
-  bool setup();
+
+  // Resolves the architectures, the deployment target, the SDK, the C++
+  // library and the compiler from the tool name (read before) and
+  // commandLine, and builds the command of the compiler: compilerPath and
+  // compilerArgs. Sets the environment of the compiler, such as SDKROOT, and
+  // removes MACOSX_DEPLOYMENT_TARGET from it. Prints an error and returns
+  // false if the command cannot be built.
+  bool buildCompilerCommand(const CommandLine &commandLine);
 
   //
   // Installation
@@ -175,58 +188,35 @@ struct Target {
   std::string execDir; // directory of the running executable
 
   //
-  // Target (from the tool name and the command line)
+  // From the tool name
   //
-  // From the name the wrapper was called as: x86_64-apple-darwin20.1-gcc, or
-  // an alias such as o64-gcc with the default vendor and OS. GCC also takes
-  // the architecture from -arch, -m32 and -m64. programName is "gcc"; for a
-  // name without a target, such as "xcrun", it is the whole name.
+  // The name the wrapper was called as: x86_64-apple-darwin20.1-gcc, or an
+  // alias such as o64-gcc with the default vendor and OS. programName is
+  // "gcc"; for a name without a target, such as "xcrun", it is the whole
+  // name. buildCompilerCommand() sets the arch to the one of -target, -m32
+  // and -m64 without -arch, and for GCC to the last -arch.
   AppleTriple triple;
-  // The triple of -target or --target=, which the wrapper does not pass on
-  // (see setup()); its arch is UNKNOWN_ARCH if there is none.
-  AppleTriple userTriple;
-  // The value of -mtargetos=, such as "macos13"; empty if there is none.
-  // setup() takes its version as the deployment target.
-  std::string targetOS;
-  std::vector<Arch> archs;    // -arch; if empty, setup() adds
-                              // triple.arch, or the one of userTriple.
-                              // GCC: setup() keeps the last one.
-  int mArchBits;              // -m32: 32, -m64: 64, the last one counts;
-                              // 0: neither. Without -arch, it changes
-                              // triple.arch (see setup()).
-  OSVersion deploymentTarget; // -mmacosx-version-min=; setup() adds the
-                              // version of userTriple and
-                              // MACOSX_DEPLOYMENT_TARGET and sets the
-                              // default. 0: not set
+  Compiler compiler;
+  std::string compilerName; // clang | gcc
+  Stdlib nameStdlib;        // the ending -libc++, -stdc++ or -gstdc++;
+                            // UNSET: none
 
   //
-  // SDK: the options of the compiler that can give it (see
-  // compilerSDKSources()), and the result of determineSDK()
+  // Resolved by buildCompilerCommand()
   //
-  std::string commandLineIsysroot; // -isysroot; empty: not given
-  std::string commandLineSysroot;  // --sysroot; empty: not given
-  SDKInfo sdk;                     // the SDK in use
+  std::vector<Arch> archs;    // -arch, else the arch of the triple of
+                              // -target or of the tool name; GCC: one
+  OSVersion deploymentTarget; // see buildCompilerCommand()
+  SDKInfo sdk;                // the SDK in use
+  Stdlib stdlib;              // -stdlib=, else nameStdlib, else the
+                              // default of the compiler and the SDK
 
   //
   // Compiler
   //
-  Compiler compiler;
-  std::string compilerName;  // clang | gcc
   std::string compilerPath;  // /usr/bin/clang | [...]/target/bin/*-gcc
   std::string compilerArgv0; // clang | *-apple-darwin-gcc
   ClangVersion clangVersion; // see findClangIntrinsicHeadersAndVersion()
-  // Options of the user that turn off headers the compiler adds itself. They
-  // are passed on, and setup() then leaves out the same headers.
-  bool noStdinc;         // -nostdinc, --no-standard-includes
-  bool noStdlibinc;      // -nostdlibinc
-  bool noStdincCXX;      // -nostdinc++
-  bool noBuiltininc;     // -nobuiltininc
-  bool resourceDirGiven; // -resource-dir
-
-  //
-  // C++ standard library
-  //
-  Stdlib stdlib;         // -stdlib= or the tool name; setup() resolves unset
   // Name of the version directory of the GCC installed by ./build_gcc.sh, such
   // as "16.2.1", or "16" if GCC was configured with
   // --with-gcc-major-version-only.
@@ -236,21 +226,14 @@ struct Target {
   std::string gccTriple;
 
   //
-  // Command line
+  // Command of the compiler
   //
-  const char *language;            // -x <language>; nullptr: not given
-  bool linking;                    // false: -c, -E, -fsyntax-only etc.
-                                   // given (see commandopts.cpp)
-  std::string intrinsicPathOption; // -foc-intrinsic-path=
-  StringVector wrapperArgs;        // built by setup(); [0] is compilerArgv0
-  StringVector userArgs;           // the user's arguments, after wrapperArgs
-  bool useResponseFile;            // a response file (@<file>) of the user
-                                   // was replaced with its arguments, so
-                                   // the compiler gets its arguments in one
-                                   // as well
-  bool qUnusedAdded;               // -Qunused-arguments was added (only for
-                                   // Clang before 14, see
-                                   // addMaybeUnusedArgs())
+  StringVector wrapperArgs;  // before the user's arguments; [0] is
+                             // compilerArgv0
+  StringVector compilerArgs; // wrapperArgs, the user's arguments, then
+                             // the MacPorts directories
+  bool qUnusedAdded;         // -Qunused-arguments was added (only for
+                             // Clang before 14, see addMaybeUnusedArgs())
 };
 
 } // namespace target

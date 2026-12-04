@@ -92,7 +92,7 @@ variant m64-gives-arm64 tools/toolchain.cpp \
   'return bits == 64 ? Arch::ARM64 : arch;'
 
 variant lld-for-every-call driver/target.cpp \
-  'if (buildFlavor.isLLVM() && linking)' 'if (buildFlavor.isLLVM())'
+  'if (buildFlavor.isLLVM() && commandLine.linking)' 'if (buildFlavor.isLLVM())'
 
 variant empty-linker-version-passed-on driver/target.cpp \
   'if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])' \
@@ -240,7 +240,7 @@ variant intrinsics-first-version-wins driver/target.cpp \
   'if (!intrinDir.empty() && bestVersion == ClangVersion()) {'
 
 variant intrinsic-path-legacy-form-dropped driver/target.cpp \
-  '    dirs.push_back(clangBinDir + intrinsicPathOption);' \
+  '    dirs.push_back(clangBinDir + intrinsicPath);' \
   ''
 
 variant xarch-stdlib-allowed driver/commandopts.cpp \
@@ -256,11 +256,11 @@ variant gcc-lgcc_s-for-new-sdk driver/target.cpp \
   'if (sdk.version <= OSVersion(99, 0)) {'
 
 variant gcc-header-gets-no-compact-unwind driver/target.cpp \
-  'if (!buildFlavor.isLLVM() && !isGCH())' \
+  'if (!buildFlavor.isLLVM() && !commandLine.isGCH())' \
   'if (!buildFlavor.isLLVM())'
 
 variant gcc-header-gets-static-runtime driver/target.cpp \
-  '} else if (stdlib != Stdlib::LIBCXX && !isGCH() &&' \
+  '} else if (stdlib != Stdlib::LIBCXX && !commandLine.isGCH() &&' \
   '} else if (stdlib != Stdlib::LIBCXX &&'
 
 variant macports-pkgconfig-no-colon driver/target.cpp \

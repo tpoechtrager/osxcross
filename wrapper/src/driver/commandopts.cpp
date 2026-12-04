@@ -47,10 +47,11 @@ namespace commandopts {
 namespace {
 
 bool versionMin(const ParsedOption &opt) {
-  opt.target.deploymentTarget = parseOSVersion(opt.val);
+  OSVersion &versionMin = opt.commandLine.versionMin;
+  versionMin = parseOSVersion(opt.val);
 
-  if (!opt.target.deploymentTarget.matchesString(opt.val))
-    warn << "'-mmacosx-version-min=' (" << opt.target.deploymentTarget.str()
+  if (!versionMin.matchesString(opt.val))
+    warn << "'-mmacosx-version-min=' (" << versionMin.str()
          << " != " << opt.val << ")" << warn.endl();
 
   return true;
@@ -72,11 +73,11 @@ bool arch(const ParsedOption &opt) {
       warn << "'-arch': '" << opt.val << "' != '" << name << "'"
            << warn.endl();
 
-    opt.target.addArch(arch);
+    opt.commandLine.addArch(arch);
   } else if (!strcmp(opt.name, "-m32")) {
-    opt.target.mArchBits = 32;
+    opt.commandLine.mArchBits = 32;
   } else if (!strcmp(opt.name, "-m64")) {
-    opt.target.mArchBits = 64;
+    opt.commandLine.mArchBits = 64;
   } else {
     // -m16, -mx32
     err << "'" << opt.name << "' is not supported" << err.endl();
@@ -90,7 +91,7 @@ bool stdlib(const ParsedOption &opt) {
   if (opt.target.isGCC())
     warnExtension("'-stdlib='");
 
-  if (!parseStdlib(opt.val, opt.target.stdlib)) {
+  if (!parseStdlib(opt.val, opt.commandLine.stdlib)) {
     const StringVector values = getStdlibStrings();
     err << "value of '-stdlib=' must be ";
 
@@ -104,7 +105,8 @@ bool stdlib(const ParsedOption &opt) {
     return false;
   }
 
-  if (opt.target.isClang() && opt.target.stdlib == Stdlib::GCC_LIBSTDCXX)
+  if (opt.target.isClang() &&
+      opt.commandLine.stdlib == Stdlib::GCC_LIBSTDCXX)
     warnExtension("'-stdlib=gcc-libstdc++'");
 
   return true;
@@ -112,11 +114,11 @@ bool stdlib(const ParsedOption &opt) {
 
 // -target <triple> and --target=<triple>. The wrapper builds for macOS only,
 // so the triple must be one for macOS; anything else is an error. It is read
-// into Target::userTriple and left out: the wrapper passes its own triple
-// with the architecture and the version of it (see Target::setup()). Clang
-// would otherwise look for the linker under the name of the user's triple.
-// The last one counts, as with Clang. GCC does not know the options; for it,
-// they are an extension of OSXCross.
+// into CommandLine::userTriple and left out: the wrapper passes its own triple
+// with the architecture and the version of it (see
+// Target::buildCompilerCommand()). Clang would otherwise look for the linker
+// under the name of the user's triple. The last one counts, as with Clang.
+// GCC does not know the options; for it, they are an extension of OSXCross.
 bool targetTriple(const ParsedOption &opt) {
   const std::string option =
       std::string(opt.name) + (opt.name[1] == '-' ? "=" : " ") + opt.val;
@@ -136,14 +138,14 @@ bool targetTriple(const ParsedOption &opt) {
   if (opt.target.isGCC())
     warnExtension(opt.name[1] == '-' ? "'--target='" : "'-target'");
 
-  opt.target.userTriple = triple;
+  opt.commandLine.userTriple = triple;
   return true;
 }
 
 // -mtargetos=<os><version>, a newer form of -mmacosx-version-min that also
 // names the OS. The wrapper builds for macOS only, so only macos<version> and
-// macosx<version> are accepted; setup() takes the version. The last one
-// counts, as with Clang.
+// macosx<version> are accepted; Target::buildCompilerCommand() takes the
+// version. The last one counts, as with Clang.
 bool targetOS(const ParsedOption &opt) {
   if (!parseMacOSName(opt.val).num()) {
     err << "'-mtargetos=" << opt.val << "': expected 'macos<version>' or "
@@ -154,7 +156,7 @@ bool targetOS(const ParsedOption &opt) {
   if (opt.target.isGCC())
     warnExtension("'-mtargetos='");
 
-  opt.target.targetOS = opt.val;
+  opt.commandLine.targetOS = opt.val;
   return true;
 }
 
@@ -169,49 +171,49 @@ bool ignoreTargetVariant(const ParsedOption &opt) {
 }
 
 bool language(const ParsedOption &opt) {
-  opt.target.language = opt.val;
+  opt.commandLine.language = opt.val;
   return true;
 }
 
 bool useGCCLibstdcxx(const ParsedOption &opt) {
-  opt.target.stdlib = Stdlib::GCC_LIBSTDCXX;
+  opt.commandLine.stdlib = Stdlib::GCC_LIBSTDCXX;
   return true;
 }
 
 bool compilerPath(const ParsedOption &opt) {
-  opt.target.compilerPath = opt.val;
+  opt.commandLine.compilerPath = opt.val;
   return true;
 }
 
 bool intrinsicPath(const ParsedOption &opt) {
-  opt.target.intrinsicPathOption = opt.val;
+  opt.commandLine.intrinsicPath = opt.val;
   return true;
 }
 
 bool isysroot(const ParsedOption &opt) {
-  opt.target.commandLineIsysroot = opt.val;
+  opt.commandLine.isysroot = opt.val;
   return true;
 }
 
 bool sysroot(const ParsedOption &opt) {
-  opt.target.commandLineSysroot = opt.val;
+  opt.commandLine.sysroot = opt.val;
   return true;
 }
 
 bool noStandardHeaders(const ParsedOption &opt) {
-  target::Target &target = opt.target;
+  CommandLine &commandLine = opt.commandLine;
 
   if (!strcmp(opt.name, "-nostdinc++"))
-    target.noStdincCXX = true;
+    commandLine.noStdincCXX = true;
   else if (!strcmp(opt.name, "-nostdlibinc"))
-    target.noStdlibinc = true;
+    commandLine.noStdlibinc = true;
   else if (!strcmp(opt.name, "-nobuiltininc"))
-    target.noBuiltininc = true;
+    commandLine.noBuiltininc = true;
   else if (!strcmp(opt.name, "-resource-dir"))
-    target.resourceDirGiven = true;
+    commandLine.resourceDirGiven = true;
   else if (!strcmp(opt.name, "-nostdinc") ||
            !strcmp(opt.name, "--no-standard-includes"))
-    target.noStdinc = true;
+    commandLine.noStdinc = true;
   else {
     err << "'" << opt.name << "' is not handled" << err.endl();
     return false;
@@ -221,7 +223,7 @@ bool noStandardHeaders(const ParsedOption &opt) {
 }
 
 bool noLinking(const ParsedOption &opt) {
-  opt.target.linking = false;
+  opt.commandLine.linking = false;
   return true;
 }
 
@@ -344,7 +346,7 @@ Parser options = {{
   // Mac Catalyst ("zippered" binaries)
   {"-darwin-target-variant", ignoreTargetVariant, ValueMode::SEPARATE},
   {"-darwin-target-variant-triple", ignoreTargetVariant, ValueMode::SEPARATE},
-  // The triple of the user (see Target::userTriple)
+  // The triple of the user (see CommandLine::userTriple)
   {"-target", targetTriple, ValueMode::SEPARATE},
   {"--target", targetTriple, ValueMode::EQUALS},
   // for internal use only
@@ -370,13 +372,13 @@ Parser options = {{
   {"-F", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
    ParseMode::FORWARD},
 
-  // The SDK (see Target::determineSDK()). Consumed: setup() passes the SDK
-  // in use as -isysroot.
+  // The SDK (see Target::determineSDK()). Consumed: the wrapper passes the
+  // SDK in use as -isysroot.
   {"-isysroot", isysroot, ValueMode::JOINED | ValueMode::SEPARATE},
   {"--sysroot", sysroot, ValueMode::SEPARATE | ValueMode::EQUALS},
 
   // Headers that the compiler adds itself, turned off or chosen by the user
-  // (see Target::noStdinc)
+  // (see CommandLine::noStdinc)
   {"-nostdinc", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
   {"--no-standard-includes", noStandardHeaders, ValueMode::NONE,
    ParseMode::FORWARD},
@@ -386,7 +388,7 @@ Parser options = {{
   {"-resource-dir", noStandardHeaders,
    ValueMode::SEPARATE | ValueMode::EQUALS, ParseMode::FORWARD},
 
-  // Options after which nothing is linked (see Target::linking)
+  // Options after which nothing is linked (see CommandLine::linking)
   {"-c", noLinking, ValueMode::NONE, ParseMode::FORWARD},
   {"--compile", noLinking, ValueMode::NONE, ParseMode::FORWARD},
   {"-E", noLinking, ValueMode::NONE, ParseMode::FORWARD},
@@ -419,7 +421,7 @@ Parser options = {{
 // Parsing the command line
 //
 
-bool parse(int argc, char **argv, Target &target) {
+bool parse(int argc, char **argv, Target &target, CommandLine &commandLine) {
   // Options in response files (@<file>) apply as well.
   const responsefile::Syntax syntax = target.isClang()
                                           ? responsefile::Syntax::CLANG
@@ -430,7 +432,7 @@ bool parse(int argc, char **argv, Target &target) {
   if (!responsefile::expand(argc, argv, syntax, expanded))
     return false;
 
-  target.useResponseFile = expanded.fileExpanded;
+  commandLine.useResponseFile = expanded.fileExpanded;
 
   // The compiler's options with a value, so that "-c" in "-o -c" is
   // taken as the file name (upstream-compiler-option-tables/options.cpp)
@@ -440,13 +442,13 @@ bool parse(int argc, char **argv, Target &target) {
   else if (target.isGCC())
     options.add(PassthroughGCCOptions);
 
-  target.userArgs.reserve(expanded.argc);
+  commandLine.userArgs.reserve(expanded.argc);
 
   for (int i = 1; i < expanded.argc; ++i) {
     char *arg = expanded.argv[i];
 
     if (*arg != '-') {
-      target.userArgs.push_back(arg);
+      commandLine.userArgs.push_back(arg);
       continue;
     }
 
@@ -454,7 +456,7 @@ bool parse(int argc, char **argv, Target &target) {
     const Parser::Option *entry = options.parse(arg, &suffix);
 
     if (!entry) {
-      target.userArgs.push_back(arg);
+      commandLine.userArgs.push_back(arg);
       continue;
     }
 
@@ -495,12 +497,13 @@ bool parse(int argc, char **argv, Target &target) {
     options.printDebug(*entry, arg, val);
 
     if (entry->fun &&
-        !entry->fun({target, entry->name, val, &expanded.argv[firstArg + 1]}))
+        !entry->fun({target, commandLine, entry->name, val,
+                     &expanded.argv[firstArg + 1]}))
       return false;
 
     if (hasFlag(entry->parseMode, ParseMode::FORWARD)) {
       for (int j = firstArg; j <= i; ++j)
-        target.userArgs.push_back(expanded.argv[j]);
+        commandLine.userArgs.push_back(expanded.argv[j]);
     }
   }
 

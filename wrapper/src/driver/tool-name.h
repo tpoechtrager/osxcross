@@ -35,16 +35,9 @@ namespace toolname {
 
 // Reads the target and the compiler from the tool name: sets target.triple
 // (with programName, the part after the target, such as "clang++-libc++"),
-// target.compiler and target.compilerName. Returns false after an error if
-// the name has no target.
+// target.compiler, target.compilerName (clang++) and target.nameStdlib
+// (libc++). Returns false after an error if the name has no target.
 bool read(const char *toolName, target::Target &target);
-
-// Splits the C++ library off target.compilerName: clang++-libc++ becomes
-// clang++ with libc++, -stdc++ selects libstdc++ and -gstdc++ the libstdc++
-// of ./build_gcc.sh. Call it after the options were parsed: -stdlib= and
-// -foc-use-gcc-libstdc++ win over the name, and -stdlib=default leaves the
-// choice to it.
-void readCXXStdlib(target::Target &target);
 
 } // namespace toolname
 } // namespace driver

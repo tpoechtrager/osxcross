@@ -91,16 +91,9 @@ void readCompiler(Target &target) {
   }
 }
 
-} // unnamed namespace
-
-bool read(const char *toolName, Target &target) {
-  if (!readTarget(toolName, target))
-    return false;
-
-  readCompiler(target);
-  return true;
-}
-
+// Splits the C++ library off the compiler name: clang++-libc++ becomes
+// clang++ with libc++, -stdc++ selects libstdc++ and -gstdc++ the libstdc++
+// of ./build_gcc.sh.
 void readCXXStdlib(Target &target) {
   static const struct {
     const char *ending;
@@ -117,13 +110,21 @@ void readCXXStdlib(Target &target) {
     if (name.size() > strlen(e.ending) && endsWith(name, e.ending)) {
       // The ending is no part of the compiler: clang++-libc++ runs clang++.
       name.resize(name.size() - strlen(e.ending));
-
-      if (target.stdlib == Stdlib::UNSET)
-        target.stdlib = e.stdlib;
-
+      target.nameStdlib = e.stdlib;
       return;
     }
   }
+}
+
+} // unnamed namespace
+
+bool read(const char *toolName, Target &target) {
+  if (!readTarget(toolName, target))
+    return false;
+
+  readCompiler(target);
+  readCXXStdlib(target);
+  return true;
 }
 
 } // namespace toolname

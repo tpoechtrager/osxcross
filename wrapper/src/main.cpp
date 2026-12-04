@@ -41,6 +41,7 @@
 
 using namespace tools;
 using namespace driver::target;
+using driver::commandopts::CommandLine;
 
 int unitTest = 0;
 int debug = 0;
@@ -133,6 +134,7 @@ bool writeUnitTestOutput(const std::string &compilerPath,
 int main(int argc, char **argv) {
   Benchmark b;
   Target target;
+  CommandLine commandLine;
   std::vector<char *> unitTestArgv;
 
   debug = getDebugLevel();
@@ -169,12 +171,10 @@ int main(int argc, char **argv) {
     warn << "this wrapper was built for target "
          << "'" << getDefaultTarget() << "'" << warn.endl();
 
-  if (!driver::commandopts::parse(argc, argv, target))
+  if (!driver::commandopts::parse(argc, argv, target, commandLine))
     return 1;
 
-  driver::toolname::readCXXStdlib(target);
-
-  if (!target.setup())
+  if (!target.buildCompilerCommand(commandLine))
     return 1;
 
   if (debug) {
@@ -198,29 +198,28 @@ int main(int argc, char **argv) {
   prependEnvVariable("COMPILER_PATH", target.execDir);
 #endif
 
-  StringVector compilerArgs = target.wrapperArgs;
-  compilerArgs.insert(compilerArgs.end(), target.userArgs.begin(),
-                      target.userArgs.end());
-
   if (debug) {
     const double ms = b.getMilliseconds();
 
-    printCommand(argc, argv, target.compilerPath, compilerArgs);
+    printCommand(argc, argv, target.compilerPath, target.compilerArgs);
 
     dbg << "=== time spent in wrapper: " << ms << " ms" << dbg.endl();
   }
 
-  if (unitTest == 2)
-    return writeUnitTestOutput(target.compilerPath, compilerArgs) ? 0 : 1;
+  if (unitTest == 2) {
+    const bool written =
+        writeUnitTestOutput(target.compilerPath, target.compilerArgs);
+    return written ? 0 : 1;
+  }
 
   // Returns only if the compiler could not be run.
-  if (target.useResponseFile)
-    responsefile::execProgram(target.compilerPath, compilerArgs);
+  if (commandLine.useResponseFile)
+    responsefile::execProgram(target.compilerPath, target.compilerArgs);
   else
-    process::execProgram(target.compilerPath, compilerArgs);
+    process::execProgram(target.compilerPath, target.compilerArgs);
 
   if (!debug)
-    printCommand(argc, argv, target.compilerPath, compilerArgs);
+    printCommand(argc, argv, target.compilerPath, target.compilerArgs);
 
   return 1;
 }

@@ -175,8 +175,9 @@ int ld(int argc, char **argv, driver::target::Target &target) {
                tools::toolchain::parseOSVersion(envMinimum).num()) {
       minimum = envMinimum;
     } else {
-      // The default, as in Target::setup(): the build default (the SDK
-      // version if there is none), raised to what the architecture needs.
+      // As in Target::buildCompilerCommand(): the default of the build,
+      // raised to what the architecture needs. Without a default of the
+      // build, the SDK version.
       tools::toolchain::OSVersion defaultMinimum =
           tools::buildconfig::getDefaultDeploymentTarget();
 

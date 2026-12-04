@@ -22,12 +22,15 @@
 #ifndef OSXCROSS_WRAPPER_DRIVER_COMMANDOPTS_H
 #define OSXCROSS_WRAPPER_DRIVER_COMMANDOPTS_H
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
 #include <initializer_list>
+#include <string>
 #include <vector>
 
 #include "tools/tools.h"
+#include "tools/toolchain.h"
 
 namespace driver {
 namespace target {
@@ -38,6 +41,85 @@ struct Target;
 // Parsing of the compiler command line (parse() in commandopts.cpp).
 namespace driver {
 namespace commandopts {
+
+using tools::StringVector;
+using namespace tools::toolchain;
+
+//
+// Command line
+//
+
+// The options of the command line that the wrapper reads, as the user gave
+// them. parse() fills it; Target::buildCompilerCommand() only reads it.
+struct CommandLine {
+  //
+  // Target
+  //
+  std::vector<Arch> archs; // -arch, in the given order, each once
+  int mArchBits = 0;       // -m32: 32, -m64: 64, the last one counts;
+                           // 0: neither
+  OSVersion versionMin;    // -mmacosx-version-min=; 0: not given
+  std::string targetOS;    // -mtargetos=, such as "macos13"; empty: not
+                           // given
+  // -target or --target=; its arch is UNKNOWN_ARCH if there is none
+  AppleTriple userTriple{Arch::UNKNOWN_ARCH, "", ""};
+
+  //
+  // SDK
+  //
+  std::string isysroot; // -isysroot; empty: not given
+  std::string sysroot;  // --sysroot; empty: not given
+
+  //
+  // Compiler
+  //
+  std::string compilerPath;  // -foc-compiler-path=: the directory of the
+                             // compiler; empty: not given
+  std::string intrinsicPath; // -foc-intrinsic-path=; empty: not given
+  // Options for the headers the compiler adds itself. They are passed on, and
+  // the wrapper leaves out the headers they turn off or, with -resource-dir,
+  // its own path of the built-in headers.
+  bool noStdinc = false;         // -nostdinc, --no-standard-includes
+  bool noStdlibinc = false;      // -nostdlibinc
+  bool noStdincCXX = false;      // -nostdinc++
+  bool noBuiltininc = false;     // -nobuiltininc
+  bool resourceDirGiven = false; // -resource-dir
+
+  //
+  // C++ standard library
+  //
+  Stdlib stdlib = Stdlib::UNSET; // -stdlib= or -foc-use-gcc-libstdc++;
+                                 // UNSET: the tool name or the default
+                                 // decides
+
+  //
+  // Arguments
+  //
+  const char *language = nullptr; // -x <language>; nullptr: not given
+  bool linking = true;            // false: -c, -E, -fsyntax-only etc.
+                                  // given (see commandopts.cpp)
+  StringVector userArgs;          // the arguments for the compiler
+  bool useResponseFile = false;   // a response file (@<file>) of the user
+                                  // was replaced with its arguments, so
+                                  // the compiler gets its arguments in one
+                                  // as well
+
+  bool hasUserTriple() const { return userTriple.arch != Arch::UNKNOWN_ARCH; }
+
+  // Adds arch to archs; an arch given again moves to the end.
+  void addArch(const Arch arch) {
+    archs.erase(std::remove(archs.begin(), archs.end(), arch), archs.end());
+    archs.push_back(arch);
+  }
+
+  // -x names a precompiled header: c-header, c++-header, ...
+  bool isGCH() const {
+    return language && (!strcmp(language, "c-header") ||
+                        !strcmp(language, "c++-header") ||
+                        !strcmp(language, "objective-c-header") ||
+                        !strcmp(language, "objective-c++-header"));
+  }
+};
 
 //
 // Value modes and parse modes
@@ -178,6 +260,7 @@ template <typename T> struct OptParser {
 // An option of the wrapper as parse() found it on the command line.
 struct ParsedOption {
   target::Target &target;
+  CommandLine &commandLine;
   const char *name; // as in the option table, such as "-x"
   const char *val;  // its value; nullptr if it has none
   char **args;      // the arguments after it
@@ -192,10 +275,12 @@ typedef OptParser<OptFun> Parser;
 // Parsing the command line
 //
 
-// Reads the wrapper's options from the command line into target and adds
-// the arguments for the compiler to target.userArgs. Response files
-// (@<file>) are expanded. Returns false after an error.
-bool parse(int argc, char **argv, target::Target &target);
+// Reads the wrapper's options from the command line into commandLine and
+// adds the arguments for the compiler to commandLine.userArgs. Response
+// files (@<file>) are expanded. target gives the compiler, which some
+// options depend on. Returns false after an error.
+bool parse(int argc, char **argv, target::Target &target,
+           CommandLine &commandLine);
 
 } // namespace commandopts
 } // namespace driver

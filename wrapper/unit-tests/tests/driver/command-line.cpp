@@ -172,11 +172,11 @@ TEST("-foc-run-prog dispatches a tool and keeps its operands") {
 }
 
 // The whole command line of eight common calls. The lists follow the design
-// of Target::setup(): the options of the wrapper come first, in the order
-// of the target, the SDK, the C++ library and its headers, the headers of
-// Clang, the deployment target, the architecture and the options that only
-// Clang knows, and the arguments of the user follow. Options that the
-// compiler may not use are in a pair of markers.
+// of Target::buildCompilerCommand(): the options of the wrapper come first,
+// in the order of the target, the SDK, the C++ library and its headers, the
+// headers of Clang, the deployment target, the architecture and the options
+// that only Clang knows, and the arguments of the user follow. Options that
+// the compiler may not use are in a pair of markers.
 TEST("the whole command line of eight common calls") {
   const std::string start = "--start-no-unused-arguments";
   const std::string end = "--end-no-unused-arguments";

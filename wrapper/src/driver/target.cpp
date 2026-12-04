@@ -32,18 +32,16 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
+#include "driver/commandopts.h"
 #include "driver/target.h"
 
 namespace driver {
 namespace target {
 
 Target::Target()
-    : userTriple(Arch::UNKNOWN_ARCH, "", ""), mArchBits(),
-      compiler(getDefaultCompilerIdentifier()),
-      compilerName(getDefaultCompilerName()), noStdinc(), noStdlibinc(),
-      noStdincCXX(), noBuiltininc(), resourceDirGiven(),
-      stdlib(Stdlib::UNSET), language(), linking(true),
-      useResponseFile(), qUnusedAdded() {
+    : compiler(getDefaultCompilerIdentifier()),
+      compilerName(getDefaultCompilerName()), nameStdlib(Stdlib::UNSET),
+      stdlib(Stdlib::UNSET), qUnusedAdded() {
   execDir = getExecutableDir();
 
   if (execDir.empty()) {
@@ -64,12 +62,7 @@ Target::Target()
 
 std::vector<Target::SDKSource>
 Target::compilerSDKSources(std::vector<SDKSource> extra) const {
-  // The compiler's options. In the other tools, such as the ld shim or
-  // osxcross-conf, they are always empty and therefore skipped.
-  std::vector<SDKSource> sources = {{"-isysroot", commandLineIsysroot},
-                                    {"--sysroot", commandLineSysroot}};
-
-  sources.insert(sources.end(), extra.begin(), extra.end());
+  std::vector<SDKSource> sources = std::move(extra);
 
   // As with Apple's clang, SDKROOT is used only if it is an absolute path to
   // an existing directory other than "/"; anything else is ignored.
@@ -269,18 +262,6 @@ bool Target::checkArchsAreSupported() {
   return true;
 }
 
-void Target::addArch(const Arch arch) {
-  auto &v = archs;
-  for (size_t i = 0; i < v.size(); ++i) {
-    if (v[i] == arch) {
-      v.erase(v.begin() + i);
-      addArch(arch);
-      return;
-    }
-  }
-  v.push_back(arch);
-}
-
 bool Target::haveArch(const Arch arch) {
   for (auto a : archs) {
     if (arch == a)
@@ -310,17 +291,6 @@ bool Target::isCXX() {
   return endsWith(compilerName, "++");
 }
 
-bool Target::isGCH() {
-  if (!language)
-    return false;
-
-  return !strcmp(language, "c-header") ||
-         !strcmp(language, "c++-header") ||
-         !strcmp(language, "objective-c-header") ||
-         !strcmp(language, "objective-c++-header");
-}
-
-
 bool Target::isClang() const { return toolchain::isClang(compiler); }
 
 bool Target::isGCC() const { return toolchain::isGCC(compiler); }
@@ -339,15 +309,14 @@ std::string Target::buildToolPath(const AppleTriple &toolTriple,
   return execDir + PathDiv + toolTriple.str() + "-" + tool;
 }
 
-void Target::setCompilerPath() {
+void Target::setCompilerPath(const CommandLine &commandLine) {
   if (isGCC()) {
     compilerPath = buildToolPath("base-" + compilerName);
     compilerArgv0 = triple.str() + "-" + compilerName;
   } else {
     // Clang and unknown compilers are looked up in PATH.
-    if (!compilerPath.empty()) {
-      compilerPath += "/";
-      compilerPath += compilerName;
+    if (!commandLine.compilerPath.empty()) {
+      compilerPath = commandLine.compilerPath + "/" + compilerName;
       compilerArgv0 = compilerName;
     } else {
       compilerPath = findExecutableInPath(compilerName, true, ignoreCCACHE);
@@ -360,7 +329,8 @@ void Target::setCompilerPath() {
   }
 }
 
-bool Target::findClangIntrinsicHeadersAndVersion(std::string &path) {
+bool Target::findClangIntrinsicHeadersAndVersion(
+    const CommandLine &commandLine, std::string &path) {
   assert(isClang());
 
   auto warnHeadersNotFound = [](const std::string &reason) {
@@ -434,13 +404,15 @@ bool Target::findClangIntrinsicHeadersAndVersion(std::string &path) {
   // has always been appended to the clang bin directory as it is; that
   // stays, and an absolute path or a relative path without a leading '/'
   // is tried as well.
-  if (!intrinsicPathOption.empty()) {
-    dirs.push_back(clangBinDir + intrinsicPathOption);
+  const std::string &intrinsicPath = commandLine.intrinsicPath;
 
-    if (intrinsicPathOption[0] == '/')
-      dirs.push_back(intrinsicPathOption);
+  if (!intrinsicPath.empty()) {
+    dirs.push_back(clangBinDir + intrinsicPath);
+
+    if (intrinsicPath[0] == '/')
+      dirs.push_back(intrinsicPath);
     else
-      dirs.push_back(clangBinDir + "/" + intrinsicPathOption);
+      dirs.push_back(clangBinDir + "/" + intrinsicPath);
   }
 
   dirs.push_back(clangBinDir + "/../lib/clang");
@@ -719,24 +691,27 @@ void Target::addMaybeUnusedWrapperArg(const std::string &arg) {
   addMaybeUnusedArgs(wrapperArgs, &arg, &arg + 1);
 }
 
-bool Target::setup() {
+bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   //
   // Architectures, SDK, triple and compiler
   //
 
-  const bool hasUserTriple = userTriple.arch != Arch::UNKNOWN_ARCH;
+  archs = commandLine.archs;
+  deploymentTarget = commandLine.versionMin;
+  stdlib = commandLine.stdlib != Stdlib::UNSET ? commandLine.stdlib
+                                                : nameStdlib;
 
   if (archs.empty()) {
     // Without -arch, the triple of the user gives the architecture, and
     // -m32 and -m64 change it, as with Clang and GCC.
-    if (hasUserTriple)
-      triple.arch = userTriple.arch;
+    if (commandLine.hasUserTriple())
+      triple.arch = commandLine.userTriple.arch;
 
-    if (mArchBits) {
-      const Arch arch = applyArchBits(triple.arch, mArchBits);
+    if (commandLine.mArchBits) {
+      const Arch arch = applyArchBits(triple.arch, commandLine.mArchBits);
 
       if (arch == Arch::UNKNOWN_ARCH) {
-        err << "'-m" << mArchBits << "' is not supported for '"
+        err << "'-m" << commandLine.mArchBits << "' is not supported for '"
             << getArchName(triple.arch) << "': macOS has no 32-bit ARM"
             << err.endl();
         return false;
@@ -744,13 +719,13 @@ bool Target::setup() {
 
       // GCC for arm64 does not know -m64; the wrapper accepts it as Clang
       // does.
-      if (isGCC() && mArchBits == 64 && arch == Arch::ARM64)
+      if (isGCC() && commandLine.mArchBits == 64 && arch == Arch::ARM64)
         warnExtension("'-m64' for 'arm64'");
 
       triple.arch = arch;
     }
 
-    addArch(triple.arch);
+    archs.push_back(triple.arch);
   } else if (isGCC()) {
     // GCC builds for one architecture: the last -arch counts.
     const Arch arch = archs.back();
@@ -761,10 +736,11 @@ bool Target::setup() {
 
     // With -arch, -m32 and -m64 have no effect. GCC's driver warns about
     // the conflict, but never sees the options, so the wrapper does.
-    if (mArchBits && applyArchBits(arch, mArchBits) != arch)
-      warn << "'-m" << mArchBits << "' conflicts with '-arch "
-           << getArchName(arch) << "' ('-m" << mArchBits << "' ignored)"
-           << warn.endl();
+    if (commandLine.mArchBits &&
+        applyArchBits(arch, commandLine.mArchBits) != arch)
+      warn << "'-m" << commandLine.mArchBits << "' conflicts with '-arch "
+           << getArchName(arch) << "' ('-m" << commandLine.mArchBits
+           << "' ignored)" << warn.endl();
 
     triple.arch = arch;
     archs.assign(1, arch);
@@ -775,18 +751,18 @@ bool Target::setup() {
   // user wins, over
   // -mmacosx-version-min with a warning. Then come -mmacosx-version-min,
   // MACOSX_DEPLOYMENT_TARGET and the version of a darwin<version> triple.
-  // Without any of them, setup() takes the default of the build below;
+  // Without any of them, the default of the build applies (below);
   // Clang would take 10.4 for a macos triple without a version.
-  const OSVersion &tripleVersion = userTriple.osVersion;
-  const bool darwinTriple = startsWith(userTriple.os, "darwin");
+  const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
+  const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
 
   // -mtargetos= cannot be combined with -mmacosx-version-min or with a macos
   // or macosx triple, as with Clang. It wins over
   // MACOSX_DEPLOYMENT_TARGET and the version of a darwin triple.
   // deploymentTarget can only come from the option here, as
   // MACOSX_DEPLOYMENT_TARGET is read below.
-  if (!targetOS.empty()) {
-    const std::string option = "'-mtargetos=" + targetOS + "'";
+  if (!commandLine.targetOS.empty()) {
+    const std::string option = "'-mtargetos=" + commandLine.targetOS + "'";
 
     if (deploymentTarget.num()) {
       err << "cannot specify '-mmacos-version-min="
@@ -795,20 +771,21 @@ bool Target::setup() {
       return false;
     }
 
-    if (hasUserTriple && !darwinTriple) {
+    if (commandLine.hasUserTriple() && !darwinTriple) {
       err << "cannot specify " << option << " along with '-target'"
           << err.endl();
       return false;
     }
 
-    deploymentTarget = parseMacOSName(targetOS);
+    deploymentTarget = parseMacOSName(commandLine.targetOS);
   }
 
-  if (hasUserTriple && tripleVersion.num() && !darwinTriple) {
+  if (commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple) {
     if (deploymentTarget.num() && deploymentTarget != tripleVersion)
       warn << "overriding the deployment target "
            << deploymentTarget.displayStr() << " with the version of the "
-           << "target triple '" << userTriple.str() << "'" << warn.endl();
+           << "target triple '" << commandLine.userTriple.str() << "'"
+           << warn.endl();
 
     deploymentTarget = tripleVersion;
   }
@@ -821,7 +798,7 @@ bool Target::setup() {
     unsetenv("MACOSX_DEPLOYMENT_TARGET");
   }
 
-  if (hasUserTriple && darwinTriple && !deploymentTarget.num())
+  if (commandLine.hasUserTriple() && darwinTriple && !deploymentTarget.num())
     deploymentTarget = tripleVersion;
 
   if (!checkArchsAreSupported())
@@ -830,7 +807,8 @@ bool Target::setup() {
   if (!isKnownCompiler())
     warn << "unknown compiler '" << compilerName << "'" << warn.endl();
 
-  if (!determineSDK(compilerSDKSources()))
+  if (!determineSDK(compilerSDKSources({{"-isysroot", commandLine.isysroot},
+                                        {"--sysroot", commandLine.sysroot}})))
     return false;
 
   // The checks below compare against the SDK version; with an unknown one
@@ -843,7 +821,7 @@ bool Target::setup() {
     return false;
   }
 
-  setCompilerPath();
+  setCompilerPath(commandLine);
 
   // SDK versions the architectures need: i386 requires the 10.13 SDK or an
   // earlier one (orEarlier), the others a minimum SDK version.
@@ -959,7 +937,9 @@ bool Target::setup() {
   // and they need not exist then.
   //
 
-  const bool addCXXHeaders = !noStdinc && !noStdlibinc && !noStdincCXX;
+  const bool addCXXHeaders = !commandLine.noStdinc &&
+                             !commandLine.noStdlibinc &&
+                             !commandLine.noStdincCXX;
   std::string cxxHeaderPath;
   StringVector cxxHeaderSubDirs;
 
@@ -1028,8 +1008,8 @@ bool Target::setup() {
   //
   // Compiler arguments
   //
-  // wrapperArgs come first, the user's arguments (userArgs) follow them, so
-  // the user can override most of what is set here.
+  // wrapperArgs come first, the user's arguments (commandLine.userArgs)
+  // follow them, so the user can override most of what is set here.
   //
 
   addWrapperArg(compilerArgv0);
@@ -1045,7 +1025,7 @@ bool Target::setup() {
     if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])
       addWrapperArg(std::string("-mlinker-version=") + linkerVersion);
 
-    if (findClangIntrinsicHeadersAndVersion(clangIntrinsicPath)) {
+    if (findClangIntrinsicHeadersAndVersion(commandLine, clangIntrinsicPath)) {
       // The resource-directory lookup warns when the version is unknown.
       if (haveArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
           clangVersion < ClangVersion(3, 5)) {
@@ -1084,7 +1064,7 @@ bool Target::setup() {
         addWrapperArg("-femulated-tls");
 
         // Use libs from './build_gcc.sh' installation
-        if (!isGCH())
+        if (!commandLine.isGCH())
           addGCCRuntimeLibs(archs[0]);
       }
     }
@@ -1115,7 +1095,7 @@ bool Target::setup() {
 
       addWrapperArg(noStdlibXX ? "-nostdlib++" : "-nodefaultlibs");
 
-      if (!isGCH()) {
+      if (!commandLine.isGCH()) {
         if (!noStdlibXX)
           addWrapperArg("-lc");
 
@@ -1136,13 +1116,13 @@ bool Target::setup() {
           addWrapperArg("-lgcc_s.10.5");
         }
       }
-    } else if (stdlib != Stdlib::LIBCXX && !isGCH() &&
+    } else if (stdlib != Stdlib::LIBCXX && !commandLine.isGCH() &&
                useStaticGCCRuntime()) {
       addWrapperArg("-static-libgcc");
       addWrapperArg("-static-libstdc++");
     }
 
-    if (!buildFlavor.isLLVM() && !isGCH())
+    if (!buildFlavor.isLLVM() && !commandLine.isGCH())
       addWrapperArg("-Wl,-no_compact_unwind");
   }
 
@@ -1157,37 +1137,39 @@ bool Target::setup() {
       addCXXHeaderPath(cxxHeaderPath + "/" + subDir);
   }
 
+  // The MacPorts directories come after the user's arguments (instead of in
+  // wrapperArgs), so the user's -I / -L / -F is preferred.
+  StringVector macPortsArgs;
+
   if (getenv("OSXCROSS_MP_INC")) {
     std::string macPortsIncludeDir;
     std::string macPortsLibraryDir;
     std::string macPortsFrameworksDir;
 
-    // Add them to userArgs (instead of wrapperArgs),
-    // so the user's -I / -L / -F is prefered.
-
     if (getMacPortsIncludeDir(macPortsIncludeDir)) {
       // The options are unused in some modes, for example -L when only
       // compiling.
-      StringVector macPortsArgs = {"-isystem", macPortsIncludeDir};
+      StringVector dirs = {"-isystem", macPortsIncludeDir};
 
       if (getMacPortsLibDir(macPortsLibraryDir)) {
-        macPortsArgs.push_back("-L");
-        macPortsArgs.push_back(macPortsLibraryDir);
+        dirs.push_back("-L");
+        dirs.push_back(macPortsLibraryDir);
       }
 
       if (getMacPortsFrameworksDir(macPortsFrameworksDir)) {
-        macPortsArgs.push_back("-iframework");
-        macPortsArgs.push_back(macPortsFrameworksDir);
+        dirs.push_back("-iframework");
+        dirs.push_back(macPortsFrameworksDir);
       }
 
-      addMaybeUnusedArgs(userArgs, macPortsArgs);
+      addMaybeUnusedArgs(macPortsArgs, dirs);
     }
   }
 
   // Add clang's intrinsic headers, unless the user turns them off or chooses
   // them with -resource-dir.
   if (isClang() && !clangIntrinsicPath.empty()) {
-    if (noStdinc || noBuiltininc || resourceDirGiven) {
+    if (commandLine.noStdinc || commandLine.noBuiltininc ||
+        commandLine.resourceDirGiven) {
       if (getDebugLevel() > 0)
         dbg << "clang's intrinsic headers not added (-resource-dir, "
             << "-nostdinc or -nobuiltininc given)" << dbg.endl();
@@ -1236,7 +1218,7 @@ bool Target::setup() {
     // Link with ld64.lld. Not if nothing is linked. The option is unused when
     // a header is compiled, which the wrapper does not always see (a lone .h
     // file without -x).
-    if (buildFlavor.isLLVM() && linking)
+    if (buildFlavor.isLLVM() && commandLine.linking)
       addMaybeUnusedWrapperArg("-fuse-ld=lld");
 
     if (getenv("OSXCROSS_PRETEND_TO_BE_APPLE_CLANG")) {
@@ -1269,7 +1251,11 @@ bool Target::setup() {
       addWrapperArg("-Wno-liblto");
     }
   } else if (isGCC()) {
-    if (userArgs.empty() || (userArgs.size() == 1 && userArgs[0] == "-v")) {
+    // The arguments after wrapperArgs.
+    const StringVector &userArgs = commandLine.userArgs;
+    const size_t numArgs = userArgs.size() + macPortsArgs.size();
+
+    if (!numArgs || (numArgs == 1 && userArgs[0] == "-v")) {
       // Without arguments, or with only -v, GCC prints its usage or its
       // version. The arguments of the wrapper contain input files, such as
       // the static libgcc.a, so GCC would link them and fail with an
@@ -1311,6 +1297,11 @@ bool Target::setup() {
     setenv("OSXCROSS_GCC_LIBSTDCXX", "1", 1);
   }
 
+  compilerArgs = wrapperArgs;
+  compilerArgs.insert(compilerArgs.end(), commandLine.userArgs.begin(),
+                      commandLine.userArgs.end());
+  compilerArgs.insert(compilerArgs.end(), macPortsArgs.begin(),
+                      macPortsArgs.end());
   return true;
 }
 } // namespace target
