@@ -19,7 +19,7 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-// Stdlib: the names of the C++ libraries.
+// CXXStdlib: the names of the C++ libraries.
 
 #include <string>
 
@@ -29,34 +29,36 @@
 using namespace tools::toolchain;
 
 TEST("names") {
-  CHECK_EQ(getStdlibString(Stdlib::UNSET), "default");
-  CHECK_EQ(getStdlibString(Stdlib::LIBCXX), "libc++");
-  CHECK_EQ(getStdlibString(Stdlib::LIBSTDCXX), "libstdc++");
-  CHECK_EQ(getStdlibString(Stdlib::GCC_LIBSTDCXX), "gcc-libstdc++");
+  CHECK_EQ(getCXXStdlibString(CXXStdlib::UNSET), "default");
+  CHECK_EQ(getCXXStdlibString(CXXStdlib::LIBCXX), "libc++");
+  CHECK_EQ(getCXXStdlibString(CXXStdlib::LIBSTDCXX), "libstdc++");
+  CHECK_EQ(getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX), "gcc-libstdc++");
 }
 
-TEST("parseStdlib of every name gives the library") {
-  const Stdlib stdlibs[] = {Stdlib::UNSET, Stdlib::LIBCXX, Stdlib::LIBSTDCXX,
-                            Stdlib::GCC_LIBSTDCXX};
+TEST("parseCXXStdlib of every name gives the library") {
+  const CXXStdlib cxxStdlibs[] = {CXXStdlib::UNSET, CXXStdlib::LIBCXX,
+                                  CXXStdlib::LIBSTDCXX,
+                                  CXXStdlib::GCC_LIBSTDCXX};
 
-  for (const Stdlib expected : stdlibs) {
-    Stdlib stdlib = Stdlib::LIBCXX == expected ? Stdlib::UNSET : Stdlib::LIBCXX;
-    CHECK(parseStdlib(getStdlibString(expected), stdlib));
-    CHECK_EQ(stdlib, expected);
+  for (const CXXStdlib expected : cxxStdlibs) {
+    CXXStdlib cxxStdlib =
+        CXXStdlib::LIBCXX == expected ? CXXStdlib::UNSET : CXXStdlib::LIBCXX;
+    CHECK(parseCXXStdlib(getCXXStdlibString(expected), cxxStdlib));
+    CHECK_EQ(cxxStdlib, expected);
   }
 }
 
-TEST("parseStdlib of an unknown name leaves the library alone") {
+TEST("parseCXXStdlib of an unknown name leaves the library alone") {
   for (const char *name : {"", "libc", "libc++ ", "LIBC++", "gcc", "unset",
                            "gcc-libstdc++x", "-stdlib=libc++"}) {
-    Stdlib stdlib = Stdlib::LIBSTDCXX;
-    CHECK(!parseStdlib(name, stdlib));
-    CHECK_EQ(stdlib, Stdlib::LIBSTDCXX);
+    CXXStdlib cxxStdlib = CXXStdlib::LIBSTDCXX;
+    CHECK(!parseCXXStdlib(name, cxxStdlib));
+    CHECK_EQ(cxxStdlib, CXXStdlib::LIBSTDCXX);
   }
 }
 
-TEST("getStdlibStrings lists all names in the order of Stdlib") {
-  CHECK_EQ(getStdlibStrings(), (tools::StringVector{"default", "libc++",
+TEST("getCXXStdlibStrings lists all names in the order of CXXStdlib") {
+  CHECK_EQ(getCXXStdlibStrings(), (tools::StringVector{"default", "libc++",
                                                     "libstdc++",
                                                     "gcc-libstdc++"}));
 }

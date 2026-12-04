@@ -215,26 +215,26 @@ constexpr OSVersion getMinDeploymentTargetForArch(Arch arch) {
 }
 
 //
-// Standard libraries
+// C++ standard libraries
 //
 
-enum Stdlib {
+enum CXXStdlib {
   UNSET,
   LIBCXX,
   LIBSTDCXX,
   GCC_LIBSTDCXX // the libstdc++ of ./build_gcc.sh (-foc-use-gcc-libstdc++)
 };
 
-// The value of -stdlib= for stdlib: "default", "libc++", "libstdc++" or
+// The value of -stdlib= for cxxStdlib: "default", "libc++", "libstdc++" or
 // "gcc-libstdc++". "gcc-libstdc++" is an extension of the wrapper, the same
 // as -foc-use-gcc-libstdc++.
-const char *getStdlibString(Stdlib stdlib);
+const char *getCXXStdlibString(CXXStdlib cxxStdlib);
 
-// Reads a value of -stdlib= into stdlib; false if name is none of them.
-bool parseStdlib(const char *name, Stdlib &stdlib);
+// Reads a value of -stdlib= into cxxStdlib; false if name is none of them.
+bool parseCXXStdlib(const char *name, CXXStdlib &cxxStdlib);
 
-// All values of -stdlib=, in the order of Stdlib.
-StringVector getStdlibStrings();
+// All values of -stdlib=, in the order of CXXStdlib.
+StringVector getCXXStdlibStrings();
 
 //
 // macOS names and versions

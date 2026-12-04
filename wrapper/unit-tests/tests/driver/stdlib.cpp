@@ -125,22 +125,25 @@ TEST("-stdlib= wins over the name") {
   CHECK_NOT_CONTAINS(run.diagnostics, "ignoring");
 }
 
-TEST("-stdlib=default leaves the choice to the name") {
+TEST("-stdlib=default overrides the name") {
   Installation inst;
-  const Run run =
-      inst.run("o64-clang++-libc++", {"-stdlib=default", "-c", "a.cpp"});
-  checkSucceeded(run);
-  CHECK(run.has("-stdlib=libc++"));
-
-  // The default for 10.9 would be libc++.
   inst.linkSDK("MacOSX10.13.sdk");
   const std::string sdk = Installation::dataSDK("MacOSX10.13.sdk");
-  const Run stdcxx = inst.run("o64-clang++-stdc++",
-                              {"-isysroot", sdk, "-mmacosx-version-min=10.9",
-                               "-stdlib=default", "-c", "a.cpp"});
-  checkSucceeded(stdcxx);
-  CHECK(stdcxx.has("-stdlib=libstdc++"));
-  CHECK(!stdcxx.has("-stdlib=libc++"));
+
+  // With a deployment target of 10.9, the default is libc++, and -stdc++ in
+  // the name selects libstdc++.
+  const Run name = inst.run("o64-clang++-stdc++",
+                            {"-isysroot", sdk, "-mmacosx-version-min=10.9",
+                             "-c", "a.cpp"});
+  checkSucceeded(name);
+  CHECK(name.has("-stdlib=libstdc++"));
+
+  const Run run = inst.run("o64-clang++-stdc++",
+                           {"-isysroot", sdk, "-mmacosx-version-min=10.9",
+                            "-stdlib=default", "-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK(run.has("-stdlib=libc++"));
+  CHECK(!run.has("-stdlib=libstdc++"));
 }
 
 TEST("libc++ needs a deployment target of 10.7") {

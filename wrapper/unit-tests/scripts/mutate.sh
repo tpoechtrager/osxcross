@@ -216,8 +216,8 @@ variant libcxx-no-dt-raise driver/target.cpp \
   ''
 
 variant unknown-compiler-gets-cxx-headers driver/target.cpp \
-  $'  if (isClang() || isGCC()) {\n    switch (stdlib) {' \
-  $'  if (true) {\n    switch (stdlib) {'
+  $'  if (isClang() || isGCC()) {\n    switch (cxxStdlib) {' \
+  $'  if (true) {\n    switch (cxxStdlib) {'
 
 variant compiler-path-not-set main.cpp \
   '  prependEnvVariable("COMPILER_PATH", target.execDir);' \
@@ -260,8 +260,8 @@ variant gcc-header-gets-no-compact-unwind driver/target.cpp \
   'if (!buildFlavor.isLLVM())'
 
 variant gcc-header-gets-static-runtime driver/target.cpp \
-  '} else if (stdlib != Stdlib::LIBCXX && !commandLine.isGCH() &&' \
-  '} else if (stdlib != Stdlib::LIBCXX &&'
+  '} else if (cxxStdlib != CXXStdlib::LIBCXX && !commandLine.isGCH() &&' \
+  '} else if (cxxStdlib != CXXStdlib::LIBCXX &&'
 
 variant macports-pkgconfig-no-colon driver/target.cpp \
   $'    if (!path.empty())\n      path += \':\';' \

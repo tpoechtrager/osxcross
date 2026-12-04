@@ -25,6 +25,7 @@
 #include <string>
 
 #include "tools/tools.h"
+#include "driver/commandopts.h"
 #include "driver/tool-name.h"
 #include "driver/target.h"
 
@@ -94,14 +95,14 @@ void readCompiler(Target &target) {
 // Splits the C++ library off the compiler name: clang++-libc++ becomes
 // clang++ with libc++, -stdc++ selects libstdc++ and -gstdc++ the libstdc++
 // of ./build_gcc.sh.
-void readCXXStdlib(Target &target) {
+void readCXXStdlib(Target &target, CommandLine &commandLine) {
   static const struct {
     const char *ending;
-    Stdlib stdlib;
+    CXXStdlib cxxStdlib;
   } Endings[] = {
-    {"-libc++", Stdlib::LIBCXX},
-    {"-stdc++", Stdlib::LIBSTDCXX},
-    {"-gstdc++", Stdlib::GCC_LIBSTDCXX}
+    {"-libc++", CXXStdlib::LIBCXX},
+    {"-stdc++", CXXStdlib::LIBSTDCXX},
+    {"-gstdc++", CXXStdlib::GCC_LIBSTDCXX}
   };
 
   std::string &name = target.compilerName;
@@ -110,7 +111,7 @@ void readCXXStdlib(Target &target) {
     if (name.size() > strlen(e.ending) && endsWith(name, e.ending)) {
       // The ending is no part of the compiler: clang++-libc++ runs clang++.
       name.resize(name.size() - strlen(e.ending));
-      target.nameStdlib = e.stdlib;
+      commandLine.cxxStdlib = e.cxxStdlib;
       return;
     }
   }
@@ -118,12 +119,12 @@ void readCXXStdlib(Target &target) {
 
 } // unnamed namespace
 
-bool read(const char *toolName, Target &target) {
+bool read(const char *toolName, Target &target, CommandLine &commandLine) {
   if (!readTarget(toolName, target))
     return false;
 
   readCompiler(target);
-  readCXXStdlib(target);
+  readCXXStdlib(target, commandLine);
   return true;
 }
 

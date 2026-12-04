@@ -160,7 +160,7 @@ int main(int argc, char **argv) {
   if (auto *prog = program::getProg(toolName))
     (*prog)(argc, argv, target);
 
-  if (!driver::toolname::read(toolName, target))
+  if (!driver::toolname::read(toolName, target, commandLine))
     return 1;
 
   // A program with a target, such as x86_64-apple-darwin24.4-xcrun.
@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
       dbg << "detected target triple: " << target.triple.str() << dbg.endl();
       dbg << "detected compiler: " << target.compilerName << dbg.endl();
 
-      dbg << "detected stdlib: " << getStdlibString(target.stdlib)
+      dbg << "detected stdlib: " << getCXXStdlibString(target.cxxStdlib)
           << dbg.endl();
 
       b.resume();

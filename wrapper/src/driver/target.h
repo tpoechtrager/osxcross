@@ -198,8 +198,6 @@ struct Target {
   AppleTriple triple;
   Compiler compiler;
   std::string compilerName; // clang | gcc
-  Stdlib nameStdlib;        // the ending -libc++, -stdc++ or -gstdc++;
-                            // UNSET: none
 
   //
   // Resolved by buildCompilerCommand()
@@ -208,7 +206,7 @@ struct Target {
                               // -target or of the tool name; GCC: one
   OSVersion deploymentTarget; // see buildCompilerCommand()
   SDKInfo sdk;                // the SDK in use
-  Stdlib stdlib;              // -stdlib=, else nameStdlib, else the
+  CXXStdlib cxxStdlib;        // -stdlib= or the tool name, else the
                               // default of the compiler and the SDK
 
   //

@@ -153,13 +153,13 @@ Arch applyArchBits(Arch arch, int bits) {
 }
 
 //
-// Standard libraries
+// C++ standard libraries
 //
 
 namespace {
 
-// The values of -stdlib=, in the order of Stdlib.
-const char *const StdlibNames[] = {
+// The values of -stdlib=, in the order of CXXStdlib.
+const char *const CXXStdlibNames[] = {
   "default",
   "libc++",
   "libstdc++",
@@ -168,16 +168,16 @@ const char *const StdlibNames[] = {
 
 } // unnamed namespace
 
-const char *getStdlibString(Stdlib stdlib) {
-  return StdlibNames[stdlib];
+const char *getCXXStdlibString(CXXStdlib cxxStdlib) {
+  return CXXStdlibNames[cxxStdlib];
 }
 
-bool parseStdlib(const char *name, Stdlib &stdlib) {
+bool parseCXXStdlib(const char *name, CXXStdlib &cxxStdlib) {
   size_t i = 0;
 
-  for (auto stdlibName : StdlibNames) {
-    if (!strcmp(name, stdlibName)) {
-      stdlib = static_cast<Stdlib>(i);
+  for (auto cxxStdlibName : CXXStdlibNames) {
+    if (!strcmp(name, cxxStdlibName)) {
+      cxxStdlib = static_cast<CXXStdlib>(i);
       return true;
     }
     ++i;
@@ -186,8 +186,8 @@ bool parseStdlib(const char *name, Stdlib &stdlib) {
   return false;
 }
 
-StringVector getStdlibStrings() {
-  return StringVector(std::begin(StdlibNames), std::end(StdlibNames));
+StringVector getCXXStdlibStrings() {
+  return StringVector(std::begin(CXXStdlibNames), std::end(CXXStdlibNames));
 }
 
 //

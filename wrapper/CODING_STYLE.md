@@ -9,12 +9,12 @@ This applies to the C++ code in `wrapper/`.
 
 | What | Style | Examples |
 |---|---|---|
-| Types (classes, structs, enums, typedefs) | PascalCase | `Target`, `OSVersion`, `Stdlib`, `StringVector` |
+| Types (classes, structs, enums, typedefs) | PascalCase | `Target`, `OSVersion`, `CXXStdlib`, `StringVector` |
 | Functions and methods | camelCase | `getSDKPath()`, `isXcodeToolName()`, `num()` |
 | Variables, parameters, members | camelCase | `sdkPath`, `deploymentTarget`, `wrapperArgs` |
 | `const` with static storage (namespace scope or `static`) | PascalCase | `ArchNames`, `PathDiv`, `Programs`, `Needles`, `Options` |
 | Local `const` and `constexpr` (not `static`) | camelCase | `libgccDir`, `envVars`, `xcodeTools` |
-| Enumerators | UPPER_CASE | `Arch::X86_64`, `Stdlib::LIBCXX`, `ValueMode::JOINED_WITH_EQUALS` |
+| Enumerators | UPPER_CASE | `Arch::X86_64`, `CXXStdlib::LIBCXX`, `ValueMode::JOINED_WITH_EQUALS` |
 | Enumerator for an unknown value | `UNKNOWN_<ENUM>` | `UNKNOWN_ARCH`, `UNKNOWN_COMPILER`, `UNKNOWN_FLAVOR` |
 | Namespaces | lower case | `target`, `tools`, `program` |
 | Template parameters | PascalCase | `T`, `A` |
@@ -25,8 +25,9 @@ More rules:
 - **Abbreviations:** An abbreviation at the start of a camelCase name is
   written in lower case as a whole (`sdkPath`, `cxxHeaderPath`, `osNum`),
   elsewhere in upper case (`getSDKPath()`, `isGCC()`, `requiredSDK`).
-- **"stdlib"** is one word, as in the option `-stdlib=`: `Stdlib`,
-  `getStdlibString()`, `stdlibName`.
+- **"stdlib"** is one word, as in the option `-stdlib=`. A name for the
+  C++ standard library says CXX: `CXXStdlib`, `getCXXStdlibString()`,
+  `cxxStdlib`.
 - **Namespaces follow the directories:** the code in `tools/` is in
   `tools`, the code in `driver/` in `driver`, the code in `programs/` in
   `program`, and a subdirectory such as `programs/xcode/` in

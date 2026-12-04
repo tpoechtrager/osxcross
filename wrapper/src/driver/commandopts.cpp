@@ -87,12 +87,12 @@ bool arch(const ParsedOption &opt) {
   return true;
 }
 
-bool stdlib(const ParsedOption &opt) {
+bool cxxStdlib(const ParsedOption &opt) {
   if (opt.target.isGCC())
     warnExtension("'-stdlib='");
 
-  if (!parseStdlib(opt.val, opt.commandLine.stdlib)) {
-    const StringVector values = getStdlibStrings();
+  if (!parseCXXStdlib(opt.val, opt.commandLine.cxxStdlib)) {
+    const StringVector values = getCXXStdlibStrings();
     err << "value of '-stdlib=' must be ";
 
     for (size_t i = 0; i < values.size(); ++i) {
@@ -106,8 +106,12 @@ bool stdlib(const ParsedOption &opt) {
   }
 
   if (opt.target.isClang() &&
-      opt.commandLine.stdlib == Stdlib::GCC_LIBSTDCXX)
-    warnExtension("'-stdlib=gcc-libstdc++'");
+      opt.commandLine.cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
+    const std::string option =
+        std::string("'-stdlib=") +
+        getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX) + "'";
+    warnExtension(option.c_str());
+  }
 
   return true;
 }
@@ -176,7 +180,7 @@ bool language(const ParsedOption &opt) {
 }
 
 bool useGCCLibstdcxx(const ParsedOption &opt) {
-  opt.commandLine.stdlib = Stdlib::GCC_LIBSTDCXX;
+  opt.commandLine.cxxStdlib = CXXStdlib::GCC_LIBSTDCXX;
   return true;
 }
 
@@ -332,8 +336,8 @@ Parser options = {{
   {"-mmacos-version-min", versionMin, ValueMode::EQUALS},
   {"-mmacosx-version-min", versionMin, ValueMode::EQUALS},
   {"-mtargetos", targetOS, ValueMode::EQUALS},
-  {"-stdlib", stdlib, ValueMode::EQUALS},
-  {"--stdlib", stdlib, ValueMode::SEPARATE | ValueMode::EQUALS},
+  {"-stdlib", cxxStdlib, ValueMode::EQUALS},
+  {"--stdlib", cxxStdlib, ValueMode::SEPARATE | ValueMode::EQUALS},
   {"-arch", arch, ValueMode::SEPARATE},
   {"-m16", arch},
   {"-m32", arch},

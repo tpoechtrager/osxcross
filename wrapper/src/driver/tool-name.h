@@ -23,6 +23,9 @@
 #define OSXCROSS_WRAPPER_DRIVER_TOOL_NAME_H
 
 namespace driver {
+namespace commandopts {
+struct CommandLine;
+} // namespace commandopts
 namespace target {
 struct Target;
 } // namespace target
@@ -35,9 +38,12 @@ namespace toolname {
 
 // Reads the target and the compiler from the tool name: sets target.triple
 // (with programName, the part after the target, such as "clang++-libc++"),
-// target.compiler, target.compilerName (clang++) and target.nameStdlib
-// (libc++). Returns false after an error if the name has no target.
-bool read(const char *toolName, target::Target &target);
+// target.compiler and target.compilerName (clang++). The C++ library of the
+// name (libc++) goes into commandLine.cxxStdlib, before the options are
+// parsed, so that -stdlib= overrides it. Returns false after an error if the
+// name has no target.
+bool read(const char *toolName, target::Target &target,
+          commandopts::CommandLine &commandLine);
 
 } // namespace toolname
 } // namespace driver

@@ -88,9 +88,10 @@ struct CommandLine {
   //
   // C++ standard library
   //
-  Stdlib stdlib = Stdlib::UNSET; // -stdlib= or -foc-use-gcc-libstdc++;
-                                 // UNSET: the tool name or the default
-                                 // decides
+  // -stdlib= or -foc-use-gcc-libstdc++. toolname::read() sets it from the
+  // tool name before the options are parsed, so that these override it.
+  // UNSET: the default decides.
+  CXXStdlib cxxStdlib = CXXStdlib::UNSET;
 
   //
   // Arguments

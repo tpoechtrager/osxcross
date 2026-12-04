@@ -40,8 +40,8 @@ namespace target {
 
 Target::Target()
     : compiler(getDefaultCompilerIdentifier()),
-      compilerName(getDefaultCompilerName()), nameStdlib(Stdlib::UNSET),
-      stdlib(Stdlib::UNSET), qUnusedAdded() {
+      compilerName(getDefaultCompilerName()), cxxStdlib(CXXStdlib::UNSET),
+      qUnusedAdded() {
   execDir = getExecutableDir();
 
   if (execDir.empty()) {
@@ -278,8 +278,8 @@ bool Target::libCXXIsDefaultCXXLib() const {
   if (!deploymentTarget.num())
     deploymentTarget = sdk.version;
 
-  return stdlib != Stdlib::LIBSTDCXX && stdlib != Stdlib::GCC_LIBSTDCXX &&
-         hasLibCXX() && isClang() &&
+  return cxxStdlib != CXXStdlib::LIBSTDCXX &&
+         cxxStdlib != CXXStdlib::GCC_LIBSTDCXX && hasLibCXX() && isClang() &&
          (deploymentTarget >= OSVersion(10, 9) ||
           sdk.version >= OSVersion(10, 14));
 }
@@ -581,7 +581,7 @@ std::string Target::gccLibstdcxxDir(Arch arch) const {
 //
 // The i386 libraries are a multilib of the x86_64 GCC installation.
 void Target::addGCCRuntimeLibs(Arch arch) {
-  assert(stdlib == Stdlib::GCC_LIBSTDCXX);
+  assert(cxxStdlib == CXXStdlib::GCC_LIBSTDCXX);
   assert(!gccVersionDir.empty()); // findGCCInstallation() succeeded
 
   const std::string libgccDir = gccLibDir(arch);
@@ -698,8 +698,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
   archs = commandLine.archs;
   deploymentTarget = commandLine.versionMin;
-  stdlib = commandLine.stdlib != Stdlib::UNSET ? commandLine.stdlib
-                                                : nameStdlib;
+  cxxStdlib = commandLine.cxxStdlib;
 
   if (archs.empty()) {
     // Without -arch, the triple of the user gives the architecture, and
@@ -868,7 +867,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       deploymentTarget = std::max(deploymentTarget,
                                   getMinDeploymentTargetForArch(arch));
 
-    if (stdlib == Stdlib::LIBCXX) {
+    if (cxxStdlib == CXXStdlib::LIBCXX) {
       // Default to >= 10.7 for libc++
       deploymentTarget = std::max(deploymentTarget, OSVersion(10, 7));
     }
@@ -901,12 +900,13 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // compiler it adds neither -stdlib= nor C++ header directories.
   if (isClang() || isGCC()) {
     // GCC brings its own libstdc++, the one that ./build_gcc.sh installed.
-    if (isGCC() && stdlib == Stdlib::GCC_LIBSTDCXX)
-      stdlib = Stdlib::LIBSTDCXX;
+    if (isGCC() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX)
+      cxxStdlib = CXXStdlib::LIBSTDCXX;
 
-    if (stdlib == Stdlib::UNSET) {
-      stdlib = libCXXIsDefaultCXXLib() ? Stdlib::LIBCXX : Stdlib::LIBSTDCXX;
-    } else if (stdlib == Stdlib::LIBCXX) {
+    if (cxxStdlib == CXXStdlib::UNSET) {
+      cxxStdlib = libCXXIsDefaultCXXLib() ? CXXStdlib::LIBCXX
+                                          : CXXStdlib::LIBSTDCXX;
+    } else if (cxxStdlib == CXXStdlib::LIBCXX) {
       if (!hasLibCXX()) {
         err << "libc++ requires macOS SDK 10.7 (or later)" << err.endl();
         return false;
@@ -919,7 +919,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       }
     }
 
-    if (sdk.version >= OSVersion(10, 14) && stdlib == Stdlib::LIBSTDCXX &&
+    if (sdk.version >= OSVersion(10, 14) && cxxStdlib == CXXStdlib::LIBSTDCXX &&
         isClang()) {
       err << "macOS SDK '>= 10.14' does not support libstdc++ anymore"
           << err.endl();
@@ -944,23 +944,23 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   StringVector cxxHeaderSubDirs;
 
   if (isClang() || isGCC()) {
-    switch (stdlib) {
-    case Stdlib::LIBCXX: {
+    switch (cxxStdlib) {
+    case CXXStdlib::LIBCXX: {
       cxxHeaderPath = sdk.path + "/usr/include/c++/v1";
       if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
-        err << "cannot find " << getStdlibString(stdlib) << " headers"
+        err << "cannot find " << getCXXStdlibString(cxxStdlib) << " headers"
             << err.endl();
         return false;
       }
       break;
     }
-    case Stdlib::LIBSTDCXX:
-    case Stdlib::GCC_LIBSTDCXX: {
+    case CXXStdlib::LIBSTDCXX:
+    case CXXStdlib::GCC_LIBSTDCXX: {
       // GCC brings its own libstdc++ headers.
       if (isGCC())
         break;
 
-      if (stdlib == Stdlib::GCC_LIBSTDCXX) {
+      if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
         // It is built for one architecture; only the first one is used.
         if (archs.size() > 1)
           warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
@@ -993,14 +993,14 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
       cxxHeaderSubDirs.push_back("backward");
 
       if (addCXXHeaders && !dirExists(cxxHeaderPath)) {
-        err << "cannot find " << getStdlibString(stdlib) << " headers"
+        err << "cannot find " << getCXXStdlibString(cxxStdlib) << " headers"
             << err.endl();
         return false;
       }
 
       break;
     }
-    case Stdlib::UNSET:
+    case CXXStdlib::UNSET:
       abort();
     }
   }
@@ -1039,25 +1039,27 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
     if (isCXX()) {
       // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.
-      const Stdlib clangStdlib =
-          stdlib == Stdlib::GCC_LIBSTDCXX ? Stdlib::LIBSTDCXX : stdlib;
+      const CXXStdlib clangCXXStdlib = cxxStdlib == CXXStdlib::GCC_LIBSTDCXX
+                                           ? CXXStdlib::LIBSTDCXX
+                                           : cxxStdlib;
       const std::string stdlibOption =
-          std::string("-stdlib=") + getStdlibString(clangStdlib);
+          std::string("-stdlib=") + getCXXStdlibString(clangCXXStdlib);
 
       // The libraries of the libstdc++ of ./build_gcc.sh are linked by name,
       // so Clang does not use -stdlib= for the link.
-      if (stdlib == Stdlib::GCC_LIBSTDCXX)
+      if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX)
         addMaybeUnusedWrapperArg(stdlibOption);
       else
         addWrapperArg(stdlibOption);
 
-      if (stdlib == Stdlib::LIBCXX || stdlib == Stdlib::GCC_LIBSTDCXX) {
+      if (cxxStdlib == CXXStdlib::LIBCXX ||
+          cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
         // The C++ headers are added with -isystem below. -nostdinc++ is
         // unused when linking.
         addMaybeUnusedWrapperArg("-nostdinc++");
       }
 
-      if (stdlib == Stdlib::GCC_LIBSTDCXX) {
+      if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
         // Match the TLS ABI of the libstdc++ built by build_gcc.sh.
         // User arguments follow wrapperArgs, so -fno-emulated-tls can
         // override this.
@@ -1073,7 +1075,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     // built-in sysroot, the installed SDK.
     addWrapperArgs({"-isysroot", sdk.path});
 
-    if (isCXX() && stdlib == Stdlib::LIBCXX) {
+    if (isCXX() && cxxStdlib == CXXStdlib::LIBCXX) {
       addWrapperArg("-nostdinc++");
 
       // GCC is always the one installed by ./build_gcc.sh.
@@ -1116,7 +1118,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
           addWrapperArg("-lgcc_s.10.5");
         }
       }
-    } else if (stdlib != Stdlib::LIBCXX && !commandLine.isGCH() &&
+    } else if (cxxStdlib != CXXStdlib::LIBCXX && !commandLine.isGCH() &&
                useStaticGCCRuntime()) {
       addWrapperArg("-static-libgcc");
       addWrapperArg("-static-libstdc++");
@@ -1200,7 +1202,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
         addWrapperArg(arch == Arch::I386 ? "-m32" : "-m64");
     } else if (isClang()) {
       // The libstdc++ of ./build_gcc.sh is for the first architecture only.
-      if (stdlib == Stdlib::GCC_LIBSTDCXX && arch != archs[0])
+      if (cxxStdlib == CXXStdlib::GCC_LIBSTDCXX && arch != archs[0])
         continue;
 
       addWrapperArgs({"-arch", getArchName(arch)});
@@ -1285,7 +1287,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // GCC or Clang with the libstdc++ of ./build_gcc.sh: GCC's libstdc++ is
   // used.
   const bool isGCCLibstdcxx =
-      isGCC() || (isClang() && stdlib == Stdlib::GCC_LIBSTDCXX);
+      isGCC() || (isClang() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX);
 
   if (buildFlavor.isLLVM() && isGCC()) {
     // The LLVM as wrapper needs GCC's selected deployment target and SDK.
