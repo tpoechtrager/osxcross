@@ -39,6 +39,10 @@ struct Target;
 namespace driver {
 namespace commandopts {
 
+//
+// Value modes and parse modes
+//
+
 // How an option takes its value. Flags: JOINED | SEPARATE accepts "-Ifoo"
 // and "-I foo".
 enum class ValueMode : unsigned {
@@ -73,6 +77,10 @@ template <typename Flags>
 constexpr bool hasFlag(const Flags flags, const Flags flag) {
   return (static_cast<unsigned>(flags) & static_cast<unsigned>(flag)) != 0;
 }
+
+//
+// Option parser
+//
 
 // Parser for compiler options such as -I, -arch, and -stdlib.
 template <typename T> struct OptParser {
@@ -163,6 +171,10 @@ template <typename T> struct OptParser {
   }
 };
 
+//
+// Options of the wrapper
+//
+
 // An option of the wrapper as parse() found it on the command line.
 struct ParsedOption {
   target::Target &target;
@@ -175,6 +187,10 @@ struct ParsedOption {
 typedef bool (*OptFun)(const ParsedOption &opt);
 
 typedef OptParser<OptFun> Parser;
+
+//
+// Parsing the command line
+//
 
 // Reads the wrapper's options from the command line into target and adds
 // the arguments for the compiler to target.userArgs. Response files

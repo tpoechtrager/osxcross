@@ -40,100 +40,9 @@ using namespace driver::target;
 namespace driver {
 namespace commandopts {
 
-namespace {
-
-// The wrapper's own options (at the end of this file).
-extern Parser options;
-
-} // unnamed namespace
-
-bool parse(int argc, char **argv, Target &target) {
-  // Options in response files (@<file>) apply as well.
-  const responsefile::Syntax syntax = target.isClang()
-                                          ? responsefile::Syntax::CLANG
-                                          : responsefile::Syntax::GCC;
-
-  responsefile::ExpandedArgs expanded;
-
-  if (!responsefile::expand(argc, argv, syntax, expanded))
-    return false;
-
-  target.useResponseFile = expanded.fileExpanded;
-
-  // The compiler's options with a value, so that "-c" in "-o -c" is
-  // taken as the file name (upstream-compiler-option-tables/options.cpp)
-  options.add(PassthroughCompilerOptions);
-  if (target.isClang())
-    options.add(PassthroughClangOptions);
-  else if (target.isGCC())
-    options.add(PassthroughGCCOptions);
-
-  target.userArgs.reserve(expanded.argc);
-
-  for (int i = 1; i < expanded.argc; ++i) {
-    char *arg = expanded.argv[i];
-
-    if (*arg != '-') {
-      target.userArgs.push_back(arg);
-      continue;
-    }
-
-    const char *suffix = nullptr;
-    const Parser::Option *entry = options.parse(arg, &suffix);
-
-    if (!entry) {
-      target.userArgs.push_back(arg);
-      continue;
-    }
-
-    const ValueMode mode = entry->valueMode;
-    const int firstArg = i;
-    const char *val = nullptr;
-    int numArgs = 0; // following arguments that belong to the option
-
-    if (hasFlag(mode, ValueMode::REMAINING_ARGS)) {
-      numArgs = expanded.argc;
-    } else if (hasFlag(mode, ValueMode::JOINED_AND_SEPARATE)) {
-      val = suffix;
-      numArgs = 1;
-    } else if (*suffix == '=' && hasFlag(mode, ValueMode::EQUALS)) {
-      val = suffix + 1;
-    } else if (*suffix) {
-      val = suffix;
-    } else if (hasFlag(mode, ValueMode::SEPARATE)) {
-      numArgs = entry->numArgs;
-      val = expanded.argv[i + 1]; // nullptr after the last argument
-    } else if (hasFlag(mode, ValueMode::EQUALS)) {
-      err << "expected '" << entry->name << "=<val>' "
-          << "instead of '" << arg << "'" << err.endl();
-      return false;
-    } else if (hasFlag(mode, ValueMode::JOINED)) {
-      val = suffix;
-    }
-
-    // Only for the wrapper's own options; the compiler reports the others.
-    if (entry->fun && (!val || !*val) && mode != ValueMode::NONE &&
-        !hasFlag(mode, ValueMode::JOINED_AND_SEPARATE)) {
-      err << "missing argument for '" << entry->name << "'" << err.endl();
-      return false;
-    }
-
-    i = std::min(i + numArgs, expanded.argc - 1);
-
-    options.printDebug(*entry, arg, val);
-
-    if (entry->fun &&
-        !entry->fun({target, entry->name, val, &expanded.argv[firstArg + 1]}))
-      return false;
-
-    if (hasFlag(entry->parseMode, ParseMode::FORWARD)) {
-      for (int j = firstArg; j <= i; ++j)
-        target.userArgs.push_back(expanded.argv[j]);
-    }
-  }
-
-  return true;
-}
+//
+// Handlers of the wrapper's options
+//
 
 namespace {
 
@@ -410,6 +319,10 @@ bool checkIncludePath(const ParsedOption &opt) {
   return true;
 }
 
+//
+// Table of the wrapper's options
+//
+
 // The wrapper's own options. parse() adds the options of the compiler that
 // take a value (upstream-compiler-option-tables/options.cpp), so that their
 // values are not taken as options.
@@ -501,6 +414,98 @@ Parser options = {{
 }, getDebugLevel() > 0};
 
 } // unnamed namespace
+
+//
+// Parsing the command line
+//
+
+bool parse(int argc, char **argv, Target &target) {
+  // Options in response files (@<file>) apply as well.
+  const responsefile::Syntax syntax = target.isClang()
+                                          ? responsefile::Syntax::CLANG
+                                          : responsefile::Syntax::GCC;
+
+  responsefile::ExpandedArgs expanded;
+
+  if (!responsefile::expand(argc, argv, syntax, expanded))
+    return false;
+
+  target.useResponseFile = expanded.fileExpanded;
+
+  // The compiler's options with a value, so that "-c" in "-o -c" is
+  // taken as the file name (upstream-compiler-option-tables/options.cpp)
+  options.add(PassthroughCompilerOptions);
+  if (target.isClang())
+    options.add(PassthroughClangOptions);
+  else if (target.isGCC())
+    options.add(PassthroughGCCOptions);
+
+  target.userArgs.reserve(expanded.argc);
+
+  for (int i = 1; i < expanded.argc; ++i) {
+    char *arg = expanded.argv[i];
+
+    if (*arg != '-') {
+      target.userArgs.push_back(arg);
+      continue;
+    }
+
+    const char *suffix = nullptr;
+    const Parser::Option *entry = options.parse(arg, &suffix);
+
+    if (!entry) {
+      target.userArgs.push_back(arg);
+      continue;
+    }
+
+    const ValueMode mode = entry->valueMode;
+    const int firstArg = i;
+    const char *val = nullptr;
+    int numArgs = 0; // following arguments that belong to the option
+
+    if (hasFlag(mode, ValueMode::REMAINING_ARGS)) {
+      numArgs = expanded.argc;
+    } else if (hasFlag(mode, ValueMode::JOINED_AND_SEPARATE)) {
+      val = suffix;
+      numArgs = 1;
+    } else if (*suffix == '=' && hasFlag(mode, ValueMode::EQUALS)) {
+      val = suffix + 1;
+    } else if (*suffix) {
+      val = suffix;
+    } else if (hasFlag(mode, ValueMode::SEPARATE)) {
+      numArgs = entry->numArgs;
+      val = expanded.argv[i + 1]; // nullptr after the last argument
+    } else if (hasFlag(mode, ValueMode::EQUALS)) {
+      err << "expected '" << entry->name << "=<val>' "
+          << "instead of '" << arg << "'" << err.endl();
+      return false;
+    } else if (hasFlag(mode, ValueMode::JOINED)) {
+      val = suffix;
+    }
+
+    // Only for the wrapper's own options; the compiler reports the others.
+    if (entry->fun && (!val || !*val) && mode != ValueMode::NONE &&
+        !hasFlag(mode, ValueMode::JOINED_AND_SEPARATE)) {
+      err << "missing argument for '" << entry->name << "'" << err.endl();
+      return false;
+    }
+
+    i = std::min(i + numArgs, expanded.argc - 1);
+
+    options.printDebug(*entry, arg, val);
+
+    if (entry->fun &&
+        !entry->fun({target, entry->name, val, &expanded.argv[firstArg + 1]}))
+      return false;
+
+    if (hasFlag(entry->parseMode, ParseMode::FORWARD)) {
+      for (int j = firstArg; j <= i; ++j)
+        target.userArgs.push_back(expanded.argv[j]);
+    }
+  }
+
+  return true;
+}
 
 } // namespace commandopts
 } // namespace driver
