@@ -64,6 +64,8 @@ endif
 
 SRCS= \
  main.cpp \
+ commandopts.cpp \
+ tool-name.cpp \
  upstream-compiler-option-tables/options.cpp \
  tools/tools.cpp \
  tools/json.cpp \

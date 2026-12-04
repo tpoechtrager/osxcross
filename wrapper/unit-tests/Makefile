@@ -83,7 +83,7 @@ defines = \
   -DOSXCROSS_GCC_TARGET_ARCHS='"$(GCC_ARCHS_$(1))"'
 
 # Sources of the wrapper that the test program links (everything except
-# main.cpp and the programs).
+# main.cpp, commandopts.cpp and the programs).
 LIB_SRCS = \
   tools/tools.cpp \
   tools/json.cpp \
@@ -94,11 +94,13 @@ LIB_SRCS = \
   tools/toolchain.cpp \
   tools/sdk.cpp \
   target.cpp \
+  tool-name.cpp \
   programs/argument-parser.cpp
 
 # All sources of the wrapper (see ../src/Makefile).
 WRAPPER_SRCS = \
   main.cpp \
+  commandopts.cpp \
   upstream-compiler-option-tables/options.cpp \
   $(LIB_SRCS) \
   programs/programs.cpp \

@@ -13,7 +13,7 @@ wrapper/unit-tests/run.sh
 ```
 
 Test files in `tests/` generally follow the layout of `src/`, for example `programs/xcode/xcrun.cpp` in both directories.  
-Tests for the compiler wrapper (`src/main.cpp`, `src/target.cpp`) are grouped by topic in `tests/compiler/`.
+Tests for the compiler wrapper (`src/main.cpp`, `src/tool-name.cpp`, `src/commandopts.cpp`, `src/target.cpp`) are grouped by topic in `tests/compiler/`.
 
 Test names start with the file path relative to `tests/`, with `.cpp` omitted, followed by the test description.  
 For example, `compiler/arch: one -arch` is in `tests/compiler/arch.cpp`. Pass part of a name to `run.sh` to filter tests.

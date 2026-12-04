@@ -33,7 +33,7 @@ namespace target {
 struct Target;
 } // namespace target
 
-// Parsing of the compiler command line (parse() in main.cpp).
+// Parsing of the compiler command line (parse() in commandopts.cpp).
 namespace commandopts {
 
 // How an option takes its value. Flags: JOINED | SEPARATE accepts "-Ifoo"
@@ -168,10 +168,15 @@ struct ParsedOption {
   char **args;      // the arguments after it
 };
 
-// Called for an option of the wrapper (see main.cpp).
+// Called for an option of the wrapper (see commandopts.cpp).
 typedef bool (*OptFun)(const ParsedOption &opt);
 
 typedef OptParser<OptFun> Parser;
+
+// Reads the wrapper's options from the command line into target and adds
+// the arguments for the compiler to target.userArgs. Response files
+// (@<file>) are expanded. Returns false after an error.
+bool parse(int argc, char **argv, target::Target &target);
 
 } // namespace commandopts
 

@@ -240,7 +240,7 @@ struct Target {
   //
   const char *language;            // -x <language>; nullptr: not given
   bool linking;                    // false: -c, -E, -fsyntax-only etc.
-                                   // given (see main.cpp)
+                                   // given (see commandopts.cpp)
   std::string intrinsicPathOption; // -foc-intrinsic-path=
   StringVector wrapperArgs;        // built by setup(); [0] is compilerArgv0
   StringVector userArgs;           // the user's arguments, after wrapperArgs

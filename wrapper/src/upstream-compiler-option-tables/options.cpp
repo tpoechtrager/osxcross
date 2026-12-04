@@ -25,7 +25,7 @@
 // Why these tables exist
 //
 // The wrapper looks for a few options of its own on the command line
-// (-arch, -isysroot, -stdlib=, -c, ...; the table in main.cpp) and
+// (-arch, -isysroot, -stdlib=, -c, ...; the table in commandopts.cpp) and
 // passes all other arguments on to the compiler unchanged. To find
 // its options reliably, it must know which arguments are the value
 // of another option: in "-o -c", "-c" is the name of the output
@@ -35,7 +35,7 @@
 // These tables list the options of Clang and GCC whose value is in
 // the following argument(s): the options of both compilers, of Clang
 // only and of GCC only. The wrapper does nothing with them and does
-// not look at their values: parse() in main.cpp adds the table of both
+// not look at their values: parse() in commandopts.cpp adds the table of both
 // compilers and the one of the compiler in use to its table only so
 // that it skips the values and passes option and values on as they
 // are.
@@ -47,10 +47,10 @@
 //   (-Wl,..., -std=c++17) cannot hide another option and are not
 //   listed.
 // - No option may be listed twice, neither in these tables nor here
-//   and in the table in main.cpp. The wrapper's own options (and their other
-//   spellings, e.g. --stdlib for -stdlib=) are only in main.cpp;
-//   generate.py leaves them out. After adding an option to main.cpp,
-//   run generate.py again.
+//   and in the table in commandopts.cpp. The wrapper's own options
+//   (and their other spellings, e.g. --stdlib for -stdlib=) are only
+//   in commandopts.cpp; generate.py leaves them out. After adding an
+//   option to commandopts.cpp, run generate.py again.
 
 #include "upstream-compiler-option-tables/options.h"
 

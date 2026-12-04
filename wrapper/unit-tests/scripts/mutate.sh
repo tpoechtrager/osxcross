@@ -110,7 +110,7 @@ variant xcrun-status-1 programs/xcode/xcrun.cpp \
 variant darwin-19-mapping tools/toolchain.cpp \
   'return OSVersion(10, major - 4);' 'return OSVersion(10, major - 5);'
 
-variant passthrough-tables-swapped main.cpp \
+variant passthrough-tables-swapped commandopts.cpp \
   $'  if (target.isClang())\n    options.add(PassthroughClangOptions);' \
   $'  if (target.isClang())\n    options.add(PassthroughGCCOptions);'
 
@@ -194,11 +194,11 @@ variant process-signal-not-raised-again tools/process.cpp \
   '    raise(sig);' \
   '    (void)sig;'
 
-variant tool-name-cc-is-not-clang main.cpp \
+variant tool-name-cc-is-not-clang tool-name.cpp \
   'target.compiler = getDefaultCompilerIdentifier();
-      target.compilerName = getDefaultCompilerName();' \
+    target.compilerName = getDefaultCompilerName();' \
   'target.compiler = getDefaultCXXCompilerIdentifier();
-      target.compilerName = getDefaultCXXCompilerName();'
+    target.compilerName = getDefaultCXXCompilerName();'
 
 # The default C++ library, the environment of the compiler and the checks of
 # the version of Clang.
@@ -243,11 +243,11 @@ variant intrinsic-path-legacy-form-dropped target.cpp \
   '    dirs.push_back(clangBinDir + intrinsicPathOption);' \
   ''
 
-variant xarch-stdlib-allowed main.cpp \
+variant xarch-stdlib-allowed commandopts.cpp \
   '"-stdlib=", "--stdlib", "-isysroot",' \
   '"--stdlib", "-isysroot",'
 
-variant xarch-note-dropped main.cpp \
+variant xarch-note-dropped commandopts.cpp \
   "note << \"osxcross applies '\"" \
   "note << \"osxcross uses '\""
 

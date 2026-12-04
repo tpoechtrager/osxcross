@@ -80,8 +80,8 @@ Exceptions:
 
 ## Option tables
 
-When you add an option to the wrapper's own table in `src/main.cpp` or
-remove one from it, regenerate
+When you add an option to the wrapper's own table in
+`src/commandopts.cpp` or remove one from it, regenerate
 `src/upstream-compiler-option-tables/options.cpp` with `generate.py` in
 the same commit. An option may be in only one table, so the script leaves
 the wrapper's own options out of the Clang and GCC tables. Use the sources

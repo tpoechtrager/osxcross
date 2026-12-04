@@ -17,7 +17,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUTPUT = os.path.join(HERE, "options.cpp")
-MAIN_CPP = os.path.join(HERE, "..", "main.cpp")
+COMMANDOPTS_CPP = os.path.join(HERE, "..", "commandopts.cpp")
 
 LICENSE = """\
 /***********************************************************************
@@ -192,8 +192,8 @@ def wrap(args):
 
 
 def wrapper_options():
-    """The spellings of the options in the wrapper's table in main.cpp."""
-    text = open(MAIN_CPP).read()
+    """The spellings of the options in the table of commandopts.cpp."""
+    text = open(COMMANDOPTS_CPP).read()
     table = text[text.index("Parser options = {{"):
                  text.index("}, getDebugLevel() > 0};")]
     names = set()
@@ -223,7 +223,7 @@ HEADER = """\
 // Why these tables exist
 //
 // The wrapper looks for a few options of its own on the command line
-// (-arch, -isysroot, -stdlib=, -c, ...; the table in main.cpp) and
+// (-arch, -isysroot, -stdlib=, -c, ...; the table in commandopts.cpp) and
 // passes all other arguments on to the compiler unchanged. To find
 // its options reliably, it must know which arguments are the value
 // of another option: in "-o -c", "-c" is the name of the output
@@ -233,7 +233,7 @@ HEADER = """\
 // These tables list the options of Clang and GCC whose value is in
 // the following argument(s): the options of both compilers, of Clang
 // only and of GCC only. The wrapper does nothing with them and does
-// not look at their values: parse() in main.cpp adds the table of both
+// not look at their values: parse() in commandopts.cpp adds the table of both
 // compilers and the one of the compiler in use to its table only so
 // that it skips the values and passes option and values on as they
 // are.
@@ -245,10 +245,10 @@ HEADER = """\
 //   (-Wl,..., -std=c++17) cannot hide another option and are not
 //   listed.
 // - No option may be listed twice, neither in these tables nor here
-//   and in the table in main.cpp. The wrapper's own options (and their other
-//   spellings, e.g. --stdlib for -stdlib=) are only in main.cpp;
-//   generate.py leaves them out. After adding an option to main.cpp,
-//   run generate.py again.
+//   and in the table in commandopts.cpp. The wrapper's own options
+//   (and their other spellings, e.g. --stdlib for -stdlib=) are only
+//   in commandopts.cpp; generate.py leaves them out. After adding an
+//   option to commandopts.cpp, run generate.py again.
 
 #include "upstream-compiler-option-tables/options.h"
 
@@ -278,8 +278,8 @@ def main():
         else:
             gcc_only[name] = gnu[name]
 
-    # The wrapper's own options are in main.cpp; each option may only be
-    # in one of the tables.
+    # The wrapper's own options are in commandopts.cpp; each option may
+    # only be in one of the tables.
     own = wrapper_options()
     for options in (both, clang_only, gcc_only):
         for name in own & set(options):
