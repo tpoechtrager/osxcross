@@ -170,10 +170,9 @@ struct Target {
   bool setup();
 
   //
-  // Fixed per wrapper build and installation
+  // Installation
   //
-  BuildFlavor buildFlavor; // stable | latest | llvm
-  std::string execDir;     // directory of the running executable
+  std::string execDir; // directory of the running executable
 
   //
   // Target (from the tool name and the command line)

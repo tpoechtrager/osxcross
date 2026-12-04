@@ -23,7 +23,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <cstring>
 #include <sstream>
 #include <string>
 
@@ -63,22 +62,6 @@ Arch getDefaultArch(Compiler compiler) {
 bool isArchSupported(Compiler compiler, Arch arch) {
   const std::vector<Arch> archs = getSupportedArchs(compiler);
   return std::find(archs.begin(), archs.end(), arch) != archs.end();
-}
-
-//
-// OSXCross
-//
-
-int BuildFlavor::parse(const char *value) {
-  if (!value || !*value)
-    return UNKNOWN_FLAVOR;
-  if (!strcmp(value, "stable"))
-    return STABLE;
-  if (!strcmp(value, "latest"))
-    return LATEST;
-  if (!strcmp(value, "llvm"))
-    return LLVM;
-  return UNKNOWN_FLAVOR;
 }
 
 } // namespace buildconfig

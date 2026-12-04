@@ -104,12 +104,13 @@ constexpr const char *getBuildFlavor() {
 
 class BuildFlavor {
 public:
-  BuildFlavor(const char *value = getBuildFlavor()) : type(parse(value)) {}
+  constexpr BuildFlavor(const char *value = getBuildFlavor())
+      : type(parse(value)) {}
 
-  bool isStable() const { return type == STABLE; }
-  bool isLatest() const { return type == LATEST; }
-  bool isLLVM() const { return type == LLVM; }
-  bool isValid() const { return type != UNKNOWN_FLAVOR; }
+  constexpr bool isStable() const { return type == STABLE; }
+  constexpr bool isLatest() const { return type == LATEST; }
+  constexpr bool isLLVM() const { return type == LLVM; }
+  constexpr bool isValid() const { return type != UNKNOWN_FLAVOR; }
 
 private:
   enum {
@@ -119,10 +120,24 @@ private:
     UNKNOWN_FLAVOR
   };
 
-  static int parse(const char *value);
+  // constexpr in C++11 allows only a single return statement.
+  static constexpr bool equal(const char *a, const char *b) {
+    return *a == *b && (!*a || equal(a + 1, b + 1));
+  }
+
+  static constexpr int parse(const char *value) {
+    return !value                  ? UNKNOWN_FLAVOR
+           : equal(value, "stable") ? STABLE
+           : equal(value, "latest") ? LATEST
+           : equal(value, "llvm")   ? LLVM
+                                    : UNKNOWN_FLAVOR;
+  }
 
   int type;
 };
+
+// The flavor of this build, known at compile time.
+constexpr BuildFlavor buildFlavor;
 
 } // namespace buildconfig
 } // namespace tools

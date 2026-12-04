@@ -41,6 +41,11 @@ TEST("build flavors have distinct names and reject unknown values") {
   CHECK(!BuildFlavor("LLVM").isValid());
 }
 
+// The checks of the wrapper drop the code of the other flavors only if
+// BuildFlavor is evaluated at compile time.
+static_assert(BuildFlavor("llvm").isLLVM() && !BuildFlavor("x").isValid(),
+              "BuildFlavor is evaluated at compile time");
+
 // The test configuration of the stable flavor with SDK 27.3 (see the
 // Makefile): SUPPORTED_ARCHS="arm64 arm64e x86_64 x86_64h",
 // GCC_TARGET_ARCHS="aarch64 x86_64" (GCC calls arm64 aarch64).

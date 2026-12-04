@@ -25,6 +25,7 @@
 #include <string>
 
 #include "tools/tools.h"
+#include "tools/build-config.h"
 #include "tools/process.h"
 #include "driver/target.h"
 #include "programs/programs.h"
@@ -33,10 +34,11 @@ namespace program {
 namespace llvm {
 
 using tools::err;
+using tools::buildconfig::buildFlavor;
 using tools::process::execProgram;
 
-int lipo(int argc, char **argv, driver::target::Target &target) {
-  if (!target.buildFlavor.isLLVM()) {
+int lipo(int argc, char **argv, driver::target::Target &) {
+  if (!buildFlavor.isLLVM()) {
     err << "lipo: This wrapper is only intended to be used "
         << "with the OSXCross build flavor LLVM."
         << err.endl();
