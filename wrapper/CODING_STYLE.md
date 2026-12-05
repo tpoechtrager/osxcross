@@ -36,9 +36,8 @@ More rules:
   file without hyphens: `tools/json.h` is `tools::json`,
   `tools/response-file.h` is `tools::responsefile`, `driver/tool-name.h`
   is `driver::toolname`. The files in `driver/target/` are all in
-  `driver::target`. The tables in
-  `driver/upstream-compiler-option-tables/` are part of
-  `driver::commandopts`.
+  `driver::target`. The tables in `driver/upstream-commandopts/` are
+  part of `driver::commandopts`.
 - **Members have no marker** (no `m_` prefix, no `_` suffix).
 - **"unknown" enumerators** carry the name of their enum, so that the
   unscoped enums do not clash in a namespace.
@@ -94,7 +93,7 @@ Exceptions:
 
 When you add an option to the wrapper's own table in
 `src/driver/commandopts.cpp` or remove one from it, regenerate
-`src/driver/upstream-compiler-option-tables/options.cpp` with
+`src/driver/upstream-commandopts/options.cpp` with
 `generate.py` in the same commit. An option may be in only one table, so the script leaves
 the wrapper's own options out of the Clang and GCC tables. Use the sources
 of the Clang and GCC versions named at the top of `options.cpp`.

@@ -108,7 +108,7 @@ LIB_SRCS = \
 WRAPPER_SRCS = \
   main.cpp \
   driver/commandopts.cpp \
-  driver/upstream-compiler-option-tables/options.cpp \
+  driver/upstream-commandopts/options.cpp \
   $(LIB_SRCS) \
   programs/programs.cpp \
   programs/osxcross/osxcross-version.cpp \

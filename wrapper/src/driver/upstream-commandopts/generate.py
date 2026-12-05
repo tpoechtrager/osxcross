@@ -250,7 +250,7 @@ HEADER = """\
 //   in commandopts.cpp; generate.py leaves them out. After adding an
 //   option to commandopts.cpp, run generate.py again.
 
-#include "driver/upstream-compiler-option-tables/options.h"
+#include "driver/upstream-commandopts/options.h"
 
 namespace driver {
 namespace commandopts {

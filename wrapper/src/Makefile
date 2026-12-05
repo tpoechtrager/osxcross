@@ -74,7 +74,7 @@ SRCS= \
  driver/target/target-sdk.cpp \
  driver/target/target-cxx-stdlib.cpp \
  driver/target/target-macports.cpp \
- driver/upstream-compiler-option-tables/options.cpp \
+ driver/upstream-commandopts/options.cpp \
  tools/tools.cpp \
  tools/json.cpp \
  tools/plist.cpp \

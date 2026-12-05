@@ -33,7 +33,7 @@
 #include "driver/commandopts.h"
 #include "driver/target/target.h"
 #include "programs/programs.h"
-#include "driver/upstream-compiler-option-tables/options.h"
+#include "driver/upstream-commandopts/options.h"
 
 using namespace tools;
 using namespace driver::target;
@@ -454,8 +454,8 @@ bool xarch(const ParsedOption &opt) {
 //
 
 // The wrapper's own options. parse() adds the options of the compiler that
-// take a value (upstream-compiler-option-tables/options.cpp), so that their
-// values are not taken as options.
+// take a value (upstream-commandopts/options.cpp), so that their values are
+// not taken as options.
 Parser options = {{
   {"-mmacos-version-min", versionMin, ValueMode::EQUALS},
   {"-mmacosx-version-min", versionMin, ValueMode::EQUALS},
@@ -563,7 +563,7 @@ bool parse(int argc, char **argv, Target &target, CommandLine &commandLine) {
   commandLine.useResponseFile = expanded.fileExpanded;
 
   // The compiler's options with a value, so that "-c" in "-o -c" is
-  // taken as the file name (upstream-compiler-option-tables/options.cpp)
+  // taken as the file name (upstream-commandopts/options.cpp)
   options.add(PassthroughCompilerOptions);
   if (target.isClang())
     options.add(PassthroughClangOptions);

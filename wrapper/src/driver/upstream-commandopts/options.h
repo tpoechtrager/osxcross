@@ -19,8 +19,8 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
-#define OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
+#ifndef OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMMANDOPTS_OPTIONS_H
+#define OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMMANDOPTS_OPTIONS_H
 
 #include <vector>
 
@@ -40,4 +40,4 @@ extern const std::vector<Parser::Option> PassthroughGCCOptions;
 } // namespace commandopts
 } // namespace driver
 
-#endif // OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMPILER_OPTION_TABLES_OPTIONS_H
+#endif // OSXCROSS_WRAPPER_DRIVER_UPSTREAM_COMMANDOPTS_OPTIONS_H
