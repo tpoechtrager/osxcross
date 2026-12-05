@@ -76,5 +76,6 @@ Set `OSXCROSS_GCC_NO_STATIC_RUNTIME=1` to link the GCC runtime libraries dynamic
 See [C++ library](../using/toolchain.md#c-library) for selecting libc++ or libstdc++.
 
 When `clang++` uses the libstdc++ built by GCC, the wrapper adds `-femulated-tls` to match that  
-library's TLS ABI. Use `-fno-emulated-tls` to override it. `clang` does not get it, because it would  
-change the thread-local variables of C code. Add it for C++ files that `clang` compiles.
+library's TLS ABI. This needs Clang 3.8 or later. Use `-fno-emulated-tls` to override it. `clang`  
+does not get it, because it would change the thread-local variables of C code. Add it for C++ files  
+that `clang` compiles.

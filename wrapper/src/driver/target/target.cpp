@@ -235,7 +235,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Old versions of Clang and macOS
   //
 
-  if (!checkArchsForOldClang())
+  if (!checkArchsForOldClang() || !checkCXXStdlibsForOldClang())
     return false;
 
   warnLegacyDeploymentTargets();

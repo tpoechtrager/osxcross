@@ -466,6 +466,26 @@ TEST("C++ without libc++ options has no unused-arguments markers") {
 // The libstdc++ of ./build_gcc.sh (-foc-use-gcc-libstdc++, gcc-libstdc++)
 //
 
+TEST("the libstdc++ of build_gcc.sh requires clang++ 3.8 or later") {
+  // Clang 3.7 and older do not know -femulated-tls.
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  inst.installGCCLibstdcxx();
+  inst.useClang("3.7.1");
+  checkFailed(inst.run("o64-clang++-gstdc++", {"-c", "a.cpp"}),
+              "'-stdlib=gcc-libstdc++' requires clang 3.8 (or later)");
+  checkFailed(inst.run("o64-clang++", {"-stdlib=gcc-libstdc++", "-c", "a.cpp"}),
+              "'-stdlib=gcc-libstdc++' requires clang 3.8 (or later)");
+
+  // clang gets no -femulated-tls.
+  checkSucceeded(
+      inst.run("o64-clang", {"-stdlib=gcc-libstdc++", "-c", "a.cpp"}));
+
+  inst.useClang("3.8.0");
+  const Run run = inst.run("o64-clang++-gstdc++", {"-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK(run.has("-femulated-tls"));
+}
+
 TEST("-foc-use-gcc-libstdc++ wins over the name -libc++") {
   Installation inst;
   inst.installGCCLibstdcxx();

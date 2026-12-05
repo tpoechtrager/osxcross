@@ -424,6 +424,10 @@ struct Target {
   // Clang 3.4 compiles for x86_64h but passes -arch x86_64 to the linker.
   // Prints an error and returns false for x86_64h with Clang before 3.5.
   bool checkArchsForOldClang() const;
+  // The libstdc++ of ./build_gcc.sh needs -femulated-tls to match its TLS
+  // ABI, which Clang knows since 3.8. Prints an error and returns false if
+  // clang++ before 3.8 is to use it.
+  bool checkCXXStdlibsForOldClang() const;
   // Warns about deployment targets below 10.6, which this version of
   // OSXCross does not support (unless OSXCROSS_NO_10_5_DEPRECATION_WARNING
   // is set).

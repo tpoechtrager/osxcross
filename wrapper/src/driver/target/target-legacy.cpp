@@ -21,6 +21,7 @@
 
 #include "compat.h"
 
+#include <algorithm>
 #include <cstdlib>
 
 #include "tools/tools.h"
@@ -51,6 +52,21 @@ bool Target::checkArchsForOldClang() const {
   }
 
   return true;
+}
+
+bool Target::checkCXXStdlibsForOldClang() const {
+  // clang (the C driver) gets no -femulated-tls.
+  if (!isClang() || !isCXXDriver() || !clangVersion.isSet() ||
+      clangVersion >= ClangVersion(3, 8))
+    return true;
+
+  if (std::find(cxxStdlibs.begin(), cxxStdlibs.end(),
+                CXXStdlib::GCC_LIBSTDCXX) == cxxStdlibs.end())
+    return true;
+
+  err << "'-stdlib=" << getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX)
+      << "' requires clang 3.8 (or later)" << err.endl();
+  return false;
 }
 
 void Target::warnLegacyDeploymentTargets() const {
