@@ -182,7 +182,7 @@ variant pkg-config-libdir-always-empty programs/host/pkg-config.cpp \
   'if (!getenv("PKG_CONFIG_LIBDIR"))' \
   'if (true)'
 
-variant sdk-search-dir-ignored driver/target/target.cpp \
+variant sdk-search-dir-ignored driver/target/target-legacy.cpp \
   'if (sdkSearchDir && sdkSearchDir[0]) {' \
   'if (false) {'
 

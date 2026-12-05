@@ -34,7 +34,8 @@ All notable changes to OSXCross, newest first.
 - wrapper:
   - The methods of `Target`, which builds the compiler command, are split into one file for each  
     part in `wrapper/src/driver/target/`: the compiler, Clang, GCC, the architectures, the SDK,  
-    the C++ library and MacPorts. The compiler command stays the same.
+    the C++ library, MacPorts and the checks of removed features and old versions. The compiler  
+    command stays the same.
   - With Clang, `-Xarch_<arch>` followed by `-arch`, `-m32`, `-m64`, `-target`, `-target=` or  
     `--target=` is an error. Include paths after `-Xarch_<arch>`, such as  
     `-Xarch_x86_64 -I/usr/include`, get the warning about host paths.

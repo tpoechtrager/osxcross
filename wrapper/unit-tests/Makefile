@@ -101,6 +101,7 @@ LIB_SRCS = \
   driver/target/target-sdk.cpp \
   driver/target/target-cxx-stdlib.cpp \
   driver/target/target-macports.cpp \
+  driver/target/target-legacy.cpp \
   driver/tool-name.cpp \
   programs/argument-parser.cpp
 

@@ -47,14 +47,8 @@ Target::Target()
     exit(EXIT_FAILURE);
   }
 
-  // OSXCROSS_SDK_SEARCH_DIR was removed; tell those who still set it.
-  const char *sdkSearchDir = getenv("OSXCROSS_SDK_SEARCH_DIR");
-
-  if (sdkSearchDir && sdkSearchDir[0]) {
-    err << "OSXCROSS_SDK_SEARCH_DIR is no longer supported; "
-           "set OSXCROSS_SDKROOT to the SDK directory" << err.endl();
+  if (!checkRemovedVariables())
     exit(EXIT_FAILURE);
-  }
 }
 
 void Target::addWrapperArg(const std::string &arg) {
@@ -238,6 +232,15 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     return false;
 
   //
+  // Old versions of Clang and macOS
+  //
+
+  if (!checkArchsForOldClang())
+    return false;
+
+  warnLegacyDeploymentTargets();
+
+  //
   // C++ standard library
   //
 
@@ -268,14 +271,6 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     // -mlinker-version= is only relevant for ld64.
     if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])
       addWrapperArg(std::string("-mlinker-version=") + linkerVersion);
-
-    // findClangVersion() warned if the version is unknown.
-    if (hasArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
-        clangVersion < ClangVersion(3, 5)) {
-      err << "'" << getArchName(Arch::X86_64H) << "' requires clang 3.5 "
-          << "(or later)" << err.endl();
-      return false;
-    }
 
     addWrapperArgs({"-isysroot", sdk.path});
     addCXXStdlibArgs(commandLine);
@@ -413,22 +408,8 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   }
 
   //
-  // Legacy deployment targets and the environment of the invoked tools
+  // Environment of the invoked tools
   //
-
-  if (lowestDeploymentTarget() < OSVersion(10, 6) &&
-      !getenv("OSXCROSS_NO_10_5_DEPRECATION_WARNING")) {
-    warn << "deployment targets below macOS 10.6 are unsupported; "
-            "the resulting binaries may not work"
-         << warn.endl();
-
-    if (!buildFlavor.isLLVM()) {
-      note << "the linker may abort with an assertion for these targets"
-           << note.endl();
-    }
-
-    info << "use the 'osxcross-1.1' branch for older targets" << info.endl();
-  }
 
   // GCC or Clang with the libstdc++ of ./build_gcc.sh: GCC's libstdc++ is
   // used.

@@ -406,6 +406,21 @@ struct Target {
   // arguments that the compiler may not use: -isystem with the include
   // directory and, if they exist, -L and -iframework.
   void addMacPortsArgs(StringVector &macPortsArgs);
+
+  //
+  // target-legacy.cpp: removed features and limits of old versions
+  //
+
+  // OSXCROSS_SDK_SEARCH_DIR was removed. Prints an error and returns false if
+  // it is set.
+  bool checkRemovedVariables() const;
+  // Clang 3.4 compiles for x86_64h but passes -arch x86_64 to the linker.
+  // Prints an error and returns false for x86_64h with Clang before 3.5.
+  bool checkArchsForOldClang() const;
+  // Warns about deployment targets below 10.6, which this version of
+  // OSXCross does not support (unless OSXCROSS_NO_10_5_DEPRECATION_WARNING
+  // is set).
+  void warnLegacyDeploymentTargets() const;
 };
 
 } // namespace target
