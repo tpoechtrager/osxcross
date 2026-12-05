@@ -111,7 +111,7 @@ All of them except `pkg-config` also exist without prefix.
 
 | Variable | Effect | See |
 |---|---|---|
-| `MACOSX_DEPLOYMENT_TARGET=<version>` | Sets the deployment target. The compiler never sees it, the `ld` shim and `sw_vers` read it too. | [Deployment target](toolchain.md#deployment-target) |
+| `MACOSX_DEPLOYMENT_TARGET=<version>` | Sets the deployment target. The compiler gets it as an option, not as an environment variable. The `ld` shim and `sw_vers` read it too. | [Deployment target](toolchain.md#deployment-target) |
 | `SDKROOT=<dir>` | Selects the SDK. `xcrun`, the `as` and `ld` shims and `osxcross-conf` read it too. | [SDK selection](toolchain.md#sdk-selection) |
 | `OSXCROSS_SDKROOT=<dir>` | Selects the SDK, after `SDKROOT`. | [SDK selection](toolchain.md#sdk-selection) |
 | `OSXCROSS_CHECK_MIN_DEPLOYMENT_TARGET=1` | Rejects a deployment target below the minimum of the SDK. | |
