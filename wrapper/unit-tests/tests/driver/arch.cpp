@@ -319,7 +319,8 @@ TEST("Xarch checks include paths") {
 }
 
 // GCC rejects -Xarch_ itself. The wrapper refuses only the options that it
-// applies to all architectures and forwards the rest.
+// applies to all architectures, reads a deployment target (see below) and
+// forwards the rest.
 TEST("Xarch with GCC") {
   Installation inst;
   inst.installFakeGCC();
@@ -333,12 +334,6 @@ TEST("Xarch with GCC") {
       inst.run(Gcc, {"-Xarch_x86_64", "-I/usr/include", "-c", "a.c"});
   checkSucceeded(include);
   CHECK_EQ(include.diagnostics, "");
-
-  const Run version = inst.run(Gcc, {"-Xarch_x86_64",
-                                     "-mmacosx-version-min=13.0", "-c",
-                                     "a.c"});
-  checkSucceeded(version);
-  CHECK(version.orderOf("-Xarch_x86_64", "-mmacosx-version-min=13.0"));
 
   checkFailed(inst.run(Gcc, {"-Xarch_x86_64", "-nostdinc", "-c", "a.c"}),
               "osxcross applies '-nostdinc' to all architectures");
@@ -694,14 +689,45 @@ TEST("Xarch deployment target of the other x86_64 architecture") {
   CHECK_EQ(deploymentTarget(arm64e), tools::toolchain::OSVersion(11, 0));
 }
 
-TEST("Xarch deployment targets are not read for GCC") {
+// An extension for GCC, which builds one architecture: the deployment target
+// after -Xarch_ applies if the architecture is the one of the call.
+TEST("Xarch deployment targets with GCC") {
   Installation inst;
   inst.installFakeGCC();
-  const Run run = inst.run(Gcc, {"-Xarch_x86_64",
-                                 "-mmacosx-version-min=13.0", "-c", "a.c"});
-  checkSucceeded(run);
-  CHECK_EQ(deploymentTarget(run), tools::toolchain::OSVersion(12, 0));
-  CHECK(run.orderOf("-Xarch_x86_64", "-mmacosx-version-min=13.0"));
+
+  const Run same = inst.run(Gcc, {"-Xarch_x86_64",
+                                  "-mmacosx-version-min=13.0", "-c", "a.c"});
+  checkSucceeded(same);
+  CHECK_EQ(deploymentTarget(same), tools::toolchain::OSVersion(13, 0));
+  CHECK(!same.has("-Xarch_x86_64"));
+  CHECK_CONTAINS(same.diagnostics,
+                 "'-Xarch_x86_64 -mmacosx-version-min=' is an osxcross "
+                 "extension");
+
+  const Run alias = inst.run(Gcc, {"-Xarch_x86_64", "-mmacos-version-min=13.1",
+                                   "-c", "a.c"});
+  checkSucceeded(alias);
+  CHECK_EQ(deploymentTarget(alias), tools::toolchain::OSVersion(13, 1));
+
+  const Run targetOS = inst.run(Gcc, {"-Xarch_x86_64",
+                                      "-mtargetos=macos13.2", "-c", "a.c"});
+  checkSucceeded(targetOS);
+  CHECK_EQ(deploymentTarget(targetOS), tools::toolchain::OSVersion(13, 2));
+
+  // The last one counts, as without -Xarch_.
+  const Run last = inst.run(Gcc, {"-mmacosx-version-min=13.0", "-Xarch_x86_64",
+                                  "-mmacosx-version-min=14.0", "-c", "a.c"});
+  checkSucceeded(last);
+  CHECK_EQ(deploymentTarget(last), tools::toolchain::OSVersion(14, 0));
+
+  const Run other = inst.run(Gcc, {"-Xarch_arm64", "-mmacosx-version-min=13.0",
+                                   "-c", "a.c"});
+  checkSucceeded(other);
+  CHECK_CONTAINS(other.diagnostics,
+                 "argument unused during compilation: '-Xarch_arm64 "
+                 "-mmacosx-version-min=13.0'");
+  CHECK_EQ(deploymentTarget(other), tools::toolchain::OSVersion(12, 0));
+  CHECK(!other.hasPrefix("-Xarch_"));
 }
 
 TEST("Xarch forwards a missing operand") {

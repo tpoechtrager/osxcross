@@ -6,10 +6,14 @@ All notable changes to OSXCross, newest first.
 
 ### Added
 
-- wrapper: With Clang, `-Xarch_<arch> -mmacosx-version-min=<version>` and  
-  `-Xarch_<arch> -mtargetos=macos<version>` set the deployment target of one architecture of a  
-  universal binary. For example, `-arch x86_64 -arch arm64 -mmacosx-version-min=10.13` with  
-  `-Xarch_arm64 -mmacosx-version-min=13.0` builds x86_64 for macOS 10.13 and arm64 for macOS 13.0.  
+- wrapper: `-Xarch_<arch> -mmacos-version-min=<version>` and  
+  `-Xarch_<arch> -mtargetos=macos<version>` set a per-architecture macOS deployment target.
+  - With Clang, you can set different deployment targets in a universal binary. For example,  
+    `-arch x86_64 -arch arm64 -mmacos-version-min=10.13 -Xarch_arm64 -mmacos-version-min=13.0`  
+    builds x86_64 for macOS 10.13 and arm64 for macOS 13.0.
+  - With GCC (OSXCross extension), the option applies only when `<arch>` matches the target  
+    architecture of the GCC invocation.
+
   See [Universal binaries](docs/using/toolchain.md#universal-binaries).
 - `osxcross-macports` supports macOS 27. MacPorts no longer has x86_64 packages for macOS 27.
 

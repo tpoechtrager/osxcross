@@ -388,9 +388,13 @@ bool xarch(const ParsedOption &opt) {
   if (fun && appliesToAllArchs(fun))
     return refuse(entry->name, /*allArchs=*/true);
 
-  // The checks below are for Clang only. GCC rejects -Xarch_ itself, and
-  // other compilers get it unchanged.
-  if (!opt.target.isClang())
+  // GCC rejects -Xarch_ itself and builds one architecture. As an extension,
+  // the wrapper reads the deployment target after -Xarch_ for GCC, too, and
+  // passes everything else on. Other compilers get -Xarch_ unchanged.
+  const bool gccDeploymentTarget =
+      opt.target.isGCC() && (fun == versionMin || fun == targetOS);
+
+  if (!opt.target.isClang() && !gccDeploymentTarget)
     return passOn();
 
   // The table has -target with a separate value only. Clang ignores
@@ -419,6 +423,9 @@ bool xarch(const ParsedOption &opt) {
 
     if (targetOSValue && !version.num())
       return false;
+
+    if (gccDeploymentTarget)
+      warnExtension(("'" + xarchOption + " " + entry->name + "='").c_str());
 
     // The option is not passed on, because buildCompilerCommand() passes the
     // deployment target of each architecture.

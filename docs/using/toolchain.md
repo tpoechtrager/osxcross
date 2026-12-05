@@ -160,22 +160,26 @@ deployment target you set or the default, but at least the first macOS version t
 architecture, such as 11.0 for arm64. With a default of 10.13, `-arch x86_64 -arch arm64` builds  
 x86_64 for macOS 10.13 and arm64 for macOS 11.0.
 
-`-Xarch_<arch>` before `-mmacosx-version-min=<version>` or `-mtargetos=macos<version>` sets the  
+`-Xarch_<arch>` before `-mmacos-version-min=<version>` or `-mtargetos=macos<version>` sets the  
 deployment target of one architecture. This builds x86_64 for macOS 10.13 and arm64 for  
 macOS 13.0:
 
 ```sh
-arm64-apple-darwinXX-clang++ -arch x86_64 -arch arm64 -mmacosx-version-min=10.13 \
-  -Xarch_arm64 -mmacosx-version-min=13.0 test.cpp -o test
+arm64-apple-darwinXX-clang++ -arch x86_64 -arch arm64 -mmacos-version-min=10.13 \
+  -Xarch_arm64 -mmacos-version-min=13.0 test.cpp -o test
 ```
 
 As with Clang, the last of these options that applies to an architecture wins, with or without  
-`-Xarch_`. `-mtargetos=` and `-mmacosx-version-min=` are only an error together if both apply to  
+`-Xarch_`. `-mtargetos=` and `-mmacos-version-min=` are only an error together if both apply to  
 the same architecture.
 
 arm64 and arm64e get the same deployment target, the higher of the two, and so do x86_64 and  
 x86_64h. If only one of x86_64 and x86_64h is built, both `-Xarch_x86_64` and `-Xarch_x86_64h`  
 apply to it, as with Clang 23. `-Xarch_arm64` does not apply to arm64e alone.
+
+With GCC, which builds only one architecture, `-Xarch_<arch>` before `-mmacos-version-min=` or  
+`-mtargetos=` (extension with GCC) applies if `<arch>` is the architecture of the call and is  
+unused otherwise.
 
 For CMake, see [Universal Binaries](cmake.md#universal-binaries).
 
@@ -183,7 +187,7 @@ For CMake, see [Universal Binaries](cmake.md#universal-binaries).
 
 The deployment target is the oldest macOS version the program runs on. You can set it with:
 
-- `-mmacosx-version-min=<version>`
+- `-mmacos-version-min=<version>` (older name: `-mmacosx-version-min=`)
 - `-mtargetos=macos<version>` (extension with GCC)
 - `-target <triple>` or `--target=<triple>` (extension with GCC). The triple carries the  
   version as a macOS version (`arm64-apple-macos11.0`) or as a Darwin version  
@@ -194,11 +198,11 @@ If you combine them, the first one in this list wins:
 
 1. `-mtargetos=`
 2. `-target` or `--target=` with a macOS version
-3. `-mmacosx-version-min=`
+3. `-mmacos-version-min=`
 4. `MACOSX_DEPLOYMENT_TARGET`
 5. `-target` or `--target=` with a Darwin version
 
-`-mtargetos=` cannot be combined with `-mmacosx-version-min=` or a macOS triple. That is an error.
+`-mtargetos=` cannot be combined with `-mmacos-version-min=` or a macOS triple. That is an error.
 
 Without any of them, the default of your build applies. It is set in  
 [`build.sh`](../building/osxcross.md#build-and-install), and `osxcross-conf` prints it as  
@@ -208,7 +212,7 @@ A deployment target below 10.6 is not supported and prints a warning.
 `OSXCROSS_NO_10_5_DEPRECATION_WARNING=1` turns the warning off.
 
 ```sh
-arm64-apple-darwinXX-clang++ -mmacosx-version-min=11.0 test.cpp -o test
+arm64-apple-darwinXX-clang++ -mmacos-version-min=11.0 test.cpp -o test
 arm64-apple-darwinXX-clang++ -mtargetos=macos11.0 test.cpp -o test
 arm64-apple-darwinXX-clang++ --target=arm64-apple-macos11.0 test.cpp -o test
 MACOSX_DEPLOYMENT_TARGET=11.0 make

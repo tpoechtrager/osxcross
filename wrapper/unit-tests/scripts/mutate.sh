@@ -261,6 +261,9 @@ variant xarch-version-min-passed-on driver/commandopts.cpp \
   $'                                             targetOSValue});\n\n    return true;' \
   $'                                             targetOSValue});\n\n    return passOn();'
 
+variant xarch-gcc-version-min-passed-on driver/commandopts.cpp \
+  'opt.target.isGCC() && (fun == versionMin || fun == targetOS);' 'false;'
+
 variant xarch-version-min-forwarded driver/commandopts.cpp \
   'if (fun == versionMin || fun == targetOS) {' 'if (false) {'
 
