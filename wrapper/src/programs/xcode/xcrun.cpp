@@ -95,7 +95,7 @@ bool getToolPath(Target &target, std::string &toolPath, std::string tool) {
     if (isStandaloneXcrun && isGCC(compiler))
       triple.arch = getDefaultArch(compiler);
 
-    toolPath = target.buildToolPath(triple, tool);
+    toolPath = target.getToolPath(triple, tool);
   }
 
   // Match Apple's xcrun: -find accepts an existing absolute path even if
@@ -224,7 +224,7 @@ int showPlatformPath(Target &target, char **) {
 // Every action needs the SDK; like Apple's xcrun, report a missing one
 // before the action runs.
 int prepare(Target &target, char **) {
-  return determineSDK(target, sdkOption) ? 0 : 1;
+  return resolveSDK(target, sdkOption) ? 0 : 1;
 }
 
 } // unnamed namespace

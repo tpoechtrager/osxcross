@@ -138,8 +138,8 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   if (!isKnownCompiler())
     warn << "unknown compiler '" << compilerName << "'" << warn.endl();
 
-  if (!determineSDK(compilerSDKSources({{"-isysroot", commandLine.isysroot},
-                                        {"--sysroot", commandLine.sysroot}})))
+  if (!resolveSDK(compilerSDKSources({{"-isysroot", commandLine.isysroot},
+                                      {"--sysroot", commandLine.sysroot}})))
     return false;
 
   if (!checkSDKVersion())
@@ -200,7 +200,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // The wrapper chooses the C++ library for Clang and GCC only. For another
   // compiler it adds neither -stdlib= nor C++ header directories.
   if (isClang() || isGCC()) {
-    if (!chooseCXXStdlib(lowestTarget))
+    if (!resolveCXXStdlib(lowestTarget))
       return false;
 
     if (!setCXXHeaderPath(commandLine))
@@ -229,7 +229,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
     if (findClangIntrinsicHeadersAndVersion(commandLine, clangIntrinsicPath)) {
       // The resource-directory lookup warns when the version is unknown.
-      if (haveArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
+      if (hasArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
           clangVersion < ClangVersion(3, 5)) {
         err << "'" << getArchName(Arch::X86_64H) << "' requires clang 3.5 "
             << "(or later)" << err.endl();

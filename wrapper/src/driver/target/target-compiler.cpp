@@ -34,25 +34,25 @@ bool Target::isKnownCompiler() const {
   return toolchain::isKnownCompiler(compiler);
 }
 
-bool Target::isCXX() {
+bool Target::isCXXDriver() const {
   if (isKnownCompiler())
     return (compiler == Compiler::CLANGXX || compiler == Compiler::GXX);
 
   return endsWith(compilerName, "++");
 }
 
-std::string Target::buildToolPath(const std::string &tool) const {
-  return buildToolPath(triple, tool);
+std::string Target::getToolPath(const std::string &tool) const {
+  return getToolPath(triple, tool);
 }
 
-std::string Target::buildToolPath(const AppleTriple &toolTriple,
-                                  const std::string &tool) const {
+std::string Target::getToolPath(const AppleTriple &toolTriple,
+                                const std::string &tool) const {
   return execDir + PathDiv + toolTriple.str() + "-" + tool;
 }
 
 void Target::setCompilerPath(const CommandLine &commandLine) {
   if (isGCC()) {
-    compilerPath = buildToolPath("base-" + compilerName);
+    compilerPath = getToolPath("base-" + compilerName);
     compilerArgv0 = triple.str() + "-" + compilerName;
   } else {
     // Clang and unknown compilers are looked up in PATH.

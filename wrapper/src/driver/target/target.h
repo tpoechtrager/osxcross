@@ -116,13 +116,13 @@ struct Target {
   //
 
   bool isKnownCompiler() const;
-  bool isCXX();
+  bool isCXXDriver() const;
 
   // <execDir>/<triple>-<tool>, such as .../x86_64-apple-darwin24.4-clang, for
   // the triple of this call or for another one.
-  std::string buildToolPath(const std::string &tool) const;
-  std::string buildToolPath(const AppleTriple &toolTriple,
-                            const std::string &tool) const;
+  std::string getToolPath(const std::string &tool) const;
+  std::string getToolPath(const AppleTriple &toolTriple,
+                          const std::string &tool) const;
 
   void setCompilerPath(const CommandLine &commandLine);
 
@@ -149,11 +149,11 @@ struct Target {
 
   // <execDir>/.., where ./build_gcc.sh installs GCC. Not relative to the
   // SDK: an SDK given with -isysroot and the like can be anywhere.
-  std::string gccInstallDir() const;
+  std::string getGCCInstallDir() const;
   bool findGCCInstallation(Arch arch, std::string &installTriple,
                            std::string &versionDir) const;
-  std::string gccLibDir(Arch arch) const;
-  std::string gccLibstdcxxDir(Arch arch) const;
+  std::string getGCCLibDir(Arch arch) const;
+  std::string getGCCLibstdcxxDir(Arch arch) const;
   void addGCCRuntimeLibs(Arch arch);
 
   // The GCC runtime is linked statically, unless the user asks for the shared
@@ -181,7 +181,7 @@ struct Target {
   // Prints an error and returns false if one of archs is not among the
   // architectures that build.sh set for the compiler.
   bool checkArchsAreSupported();
-  bool haveArch(const Arch arch);
+  bool hasArch(const Arch arch) const;
 
   // The deployment target of the architectures that no -mmacosx-version-min
   // or -mtargetos= applies to: the version of a macos<version> or
@@ -217,7 +217,7 @@ struct Target {
   //
 
   // A source that can give the SDK: a command-line option such as -isysroot
-  // or an environment variable such as SDKROOT. determineSDK() checks the
+  // or an environment variable such as SDKROOT. resolveSDK() checks the
   // sources in order; the first one that does not skip decides.
   struct SDKSource {
     enum class Use {
@@ -256,26 +256,25 @@ struct Target {
   compilerSDKSources(std::vector<SDKSource> extra = {}) const;
 
   // The directory of the installed SDKs: <execDir>/../SDK.
-  std::string getSDKDir() const;
+  std::string getInstalledSDKsDir() const;
 
   // Determine the SDK in use, sdk. The first of sources that gives one wins
-  // (see SDKSource), else the default SDK:
-  // MacOSX<version>.sdk in getSDKDir(), named after the macOS version that
-  // belongs to the target. sources come from compilerSDKSources(); xcrun and
-  // xcodebuild call this through xcode::determineSDK().
+  // (see SDKSource), else the default SDK: MacOSX<version>.sdk in
+  // getInstalledSDKsDir(), named after the macOS version that belongs to the
+  // target. sources come from compilerSDKSources(); xcrun calls this through
+  // xcode::resolveSDK(), xcodebuild through xcode::determineSDKFromOption().
   //
   // The values of the SDK come from readSDKInfo(). Prints an error, unless
   // quiet, and returns false if the directory does not exist; sdk is set
   // anyway. If a source gives an SDK name that no installed SDK has, it
   // returns false and sdk is not set.
-  bool determineSDK(const std::vector<SDKSource> &sources,
-                    bool quiet = false);
+  bool resolveSDK(const std::vector<SDKSource> &sources, bool quiet = false);
 
-  // Pass the SDK of the last determineSDK() on to the programs that this
+  // Pass the SDK of the last resolveSDK() on to the programs that this
   // process starts. SDKROOT is set to it as an absolute path, because the
   // compiler wrapper, like Apple's clang, ignores a relative one; Apple's
   // tools and build scripts read it as well. OSXCROSS_SDKROOT is removed, so
-  // that it cannot override the SDK. Call it only after determineSDK()
+  // that it cannot override the SDK. Call it only after resolveSDK()
   // succeeded.
   void passSDKToChildProcesses() const;
 
@@ -305,8 +304,8 @@ struct Target {
   // deployment target of archs, as the library must work on every
   // architecture. Prints an error and returns false if the SDK or the
   // deployment target does not support the library.
-  bool chooseCXXStdlib(const OSVersion &lowestTarget);
-  bool libCXXIsDefaultCXXLib() const;
+  bool resolveCXXStdlib(const OSVersion &lowestTarget);
+  bool isLibCXXDefault() const;
   // Sets cxxHeaderPath and cxxHeaderSubDirs. Prints an error and returns
   // false if the headers are missing.
   bool setCXXHeaderPath(const CommandLine &commandLine);

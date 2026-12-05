@@ -216,8 +216,8 @@ variant libcxx-no-dt-raise driver/target/target.cpp \
   ''
 
 variant unknown-compiler-gets-cxx-headers driver/target/target.cpp \
-  $'  if (isClang() || isGCC()) {\n    if (!chooseCXXStdlib(lowestTarget))' \
-  $'  if (true) {\n    if (!chooseCXXStdlib(lowestTarget))'
+  $'  if (isClang() || isGCC()) {\n    if (!resolveCXXStdlib(lowestTarget))' \
+  $'  if (true) {\n    if (!resolveCXXStdlib(lowestTarget))'
 
 variant cxx-headers-after-intrinsics driver/target/target.cpp \
   'addWrapperArgs({"-isystem", clangIntrinsicPath});' \
@@ -303,7 +303,7 @@ variant arch-dt-unused-not-reported driver/target/target-archs.cpp \
   '    if (!used) {' '    if (false) {'
 
 variant arch-dt-other-x86_64-ignored driver/target/target-archs.cpp \
-  'return x86Pair && !haveArch(optionArch);' 'return false;'
+  'return x86Pair && !hasArch(optionArch);' 'return false;'
 
 variant arch-dt-triple-keeps-them driver/target/target-archs.cpp \
   $'    if (macosTripleVersion) {\n      if (versionMin &&' \

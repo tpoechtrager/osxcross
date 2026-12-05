@@ -75,13 +75,13 @@ Exceptions:
   with, not at the end of a file, a struct or a list. For example, a
   helper for the SDK directory goes next to the SDK functions that use it.
 - Small helpers that the other functions of a block build on, such as
-  `getSDKDir()`, go at the start of that block.
+  `getInstalledSDKsDir()`, go at the start of that block.
 - The definitions in a `.cpp` file are in the same order as the
   declarations in its `.h` file.
 - `Target` has one header, `driver/target/target.h`, and its methods are
   defined in `target.cpp` and the files `target-<part>.cpp`, such as
   `target-sdk.cpp`. A method goes into the file whose part its name names
-  (`determineSDK()` into `target-sdk.cpp`). The struct has a section for
+  (`resolveSDK()` into `target-sdk.cpp`). The struct has a section for
   each file, in the order of the files, with the methods in the order of
   their definitions and then the members of the part.
 

@@ -37,7 +37,7 @@ namespace program {
 namespace host {
 
 int man(int argc, char **argv, Target &target) {
-  if (!target.determineSDK(target.compilerSDKSources()))
+  if (!target.resolveSDK(target.compilerSDKSources()))
     return 1;
 
   std::vector<std::string> manPaths;

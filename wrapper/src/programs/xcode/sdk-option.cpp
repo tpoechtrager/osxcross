@@ -64,8 +64,8 @@ std::vector<Target::SDKSource> xcodeSDKSources(const char *sdkOption) {
 
 } // unnamed namespace
 
-bool determineSDK(Target &target, const char *sdkOption, bool quiet) {
-  return target.determineSDK(xcodeSDKSources(sdkOption), quiet);
+bool resolveSDK(Target &target, const char *sdkOption, bool quiet) {
+  return target.resolveSDK(xcodeSDKSources(sdkOption), quiet);
 }
 
 bool determineSDKFromOption(Target &target, const char *sdkOption,
@@ -77,8 +77,8 @@ bool determineSDKFromOption(Target &target, const char *sdkOption,
     return checkSDK(value);
   };
 
-  return target.determineSDK({{"-sdk", sdkOption, checkXcodebuildSDK}},
-                             quiet);
+  return target.resolveSDK({{"-sdk", sdkOption, checkXcodebuildSDK}},
+                           quiet);
 }
 
 } // namespace xcode

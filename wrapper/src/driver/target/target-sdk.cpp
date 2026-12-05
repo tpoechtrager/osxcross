@@ -49,9 +49,9 @@ Target::compilerSDKSources(std::vector<SDKSource> extra) const {
   return sources;
 }
 
-std::string Target::getSDKDir() const { return execDir + "/../SDK"; }
+std::string Target::getInstalledSDKsDir() const { return execDir + "/../SDK"; }
 
-bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
+bool Target::resolveSDK(const std::vector<SDKSource> &sources, bool quiet) {
   //
   // SDK path
   //
@@ -85,7 +85,7 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
       fromSource = true;
       break;
     case SDKSource::Use::NAME:
-      path = findSDKByName(getSDKDir(), source.value);
+      path = findSDKByName(getInstalledSDKsDir(), source.value);
       from = source.option;
       fromSource = true;
 
@@ -105,7 +105,7 @@ bool Target::determineSDK(const std::vector<SDKSource> &sources, bool quiet) {
     // The SDK installed by build.sh, named after the macOS version of the
     // target; 10.4 and earlier end in "u" (universal).
     const OSVersion &version = triple.osVersion;
-    const std::string prefix = getSDKDir() + "/MacOSX";
+    const std::string prefix = getInstalledSDKsDir() + "/MacOSX";
     const char *suffix = version <= OSVersion(10, 4) ? "u.sdk" : ".sdk";
 
     path = prefix + version.shortStr() + suffix;

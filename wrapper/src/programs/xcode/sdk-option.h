@@ -27,7 +27,7 @@
 namespace program {
 namespace xcode {
 
-// Determine the SDK for xcrun and xcodebuild with target.determineSDK(),
+// Determine the SDK for xcrun with target.resolveSDK(),
 // from these sources, in this order:
 //   1. -sdk, whose value is sdkOption; nullptr if the option was not given
 //   2. SDKROOT
@@ -36,8 +36,8 @@ namespace xcode {
 // default SDK, and so does an empty -sdk. An empty SDKROOT or "/" counts as
 // not set. A name such as "macosx15.4" in -sdk or SDKROOT selects the
 // installed SDK of that name. Any other value is the SDK directory.
-bool determineSDK(driver::target::Target &target, const char *sdkOption,
-                  bool quiet = false);
+bool resolveSDK(driver::target::Target &target, const char *sdkOption,
+                bool quiet = false);
 
 // Determine the SDK for xcodebuild, only from -sdk (sdkOption): like Apple's
 // xcodebuild, SDKROOT and OSXCROSS_SDKROOT are not read. The values are those

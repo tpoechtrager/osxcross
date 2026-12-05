@@ -54,22 +54,22 @@ TEST("Target tells Clang from GCC") {
   CHECK(!t.isKnownCompiler());
 }
 
-TEST("Target::isCXX") {
+TEST("Target::isCXXDriver") {
   driver::target::Target t;
 
   t.compiler = Compiler::CLANG;
-  CHECK(!t.isCXX());
+  CHECK(!t.isCXXDriver());
   t.compiler = Compiler::CLANGXX;
-  CHECK(t.isCXX());
+  CHECK(t.isCXXDriver());
   t.compiler = Compiler::GCC;
-  CHECK(!t.isCXX());
+  CHECK(!t.isCXXDriver());
   t.compiler = Compiler::GXX;
-  CHECK(t.isCXX());
+  CHECK(t.isCXXDriver());
 
   // An unknown compiler is C++ if its name says so.
   t.compiler = Compiler::UNKNOWN_COMPILER;
   t.compilerName = "icpc++";
-  CHECK(t.isCXX());
+  CHECK(t.isCXXDriver());
   t.compilerName = "icc";
-  CHECK(!t.isCXX());
+  CHECK(!t.isCXXDriver());
 }

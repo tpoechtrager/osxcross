@@ -500,7 +500,7 @@ Parser options = {{
   {"-F", checkIncludePath, ValueMode::JOINED | ValueMode::SEPARATE,
    ParseMode::FORWARD},
 
-  // The SDK (see Target::determineSDK()). Consumed: the wrapper passes the
+  // The SDK (see Target::resolveSDK()). Consumed: the wrapper passes the
   // SDK in use as -isysroot.
   {"-isysroot", isysroot, ValueMode::JOINED | ValueMode::SEPARATE},
   {"--sysroot", sysroot, ValueMode::SEPARATE | ValueMode::EQUALS},

@@ -35,14 +35,14 @@ namespace target {
 // Choice of the library
 //
 
-bool Target::chooseCXXStdlib(const OSVersion &lowestTarget) {
+bool Target::resolveCXXStdlib(const OSVersion &lowestTarget) {
   // GCC brings its own libstdc++, the one that ./build_gcc.sh installed.
   if (isGCC() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX)
     cxxStdlib = CXXStdlib::LIBSTDCXX;
 
   if (cxxStdlib == CXXStdlib::UNSET) {
-    cxxStdlib = libCXXIsDefaultCXXLib() ? CXXStdlib::LIBCXX
-                                        : CXXStdlib::LIBSTDCXX;
+    cxxStdlib =
+        isLibCXXDefault() ? CXXStdlib::LIBCXX : CXXStdlib::LIBSTDCXX;
   } else if (cxxStdlib == CXXStdlib::LIBCXX) {
     if (!hasLibCXX()) {
       err << "libc++ requires macOS SDK 10.7 (or later)" << err.endl();
@@ -65,7 +65,7 @@ bool Target::chooseCXXStdlib(const OSVersion &lowestTarget) {
   return true;
 }
 
-bool Target::libCXXIsDefaultCXXLib() const {
+bool Target::isLibCXXDefault() const {
   // The C++ library must work for every architecture.
   OSVersion deploymentTarget = lowestDeploymentTarget();
 
@@ -161,7 +161,7 @@ void Target::setLibCXXHeaderPath() {
 }
 
 bool Target::addLibCXXArgs(const CommandLine &commandLine) {
-  if (!isCXX())
+  if (!isCXXDriver())
     return true;
 
   if (isClang()) {
@@ -203,7 +203,7 @@ bool Target::addLibCXXArgs(const CommandLine &commandLine) {
     // 12, the helper of emulated TLS is in libemutls_w; before, it was in
     // libgcc_eh, which also has an unwinder and is left out with libc++.
     if (!noStdlibXX) {
-      if (fileExists(gccLibDir(triple.arch) + "/libemutls_w.a"))
+      if (fileExists(getGCCLibDir(triple.arch) + "/libemutls_w.a"))
         addWrapperArg("-lemutls_w");
 
       addWrapperArg("-lgcc");
@@ -237,7 +237,7 @@ void Target::setSDKLibstdCXXHeaderPath() {
 }
 
 void Target::addSDKLibstdCXXArgs() {
-  if (isCXX())
+  if (isCXXDriver())
     addWrapperArg("-stdlib=libstdc++");
 }
 
@@ -261,7 +261,7 @@ bool Target::setGCCLibstdCXXHeaderPath() {
 
   findGCCInstallation(archs[0].arch, gccTriple, gccVersionDir);
   cxxHeaderPath =
-      gccInstallDir() + "/" + gccTriple + "/include/c++/" + gccVersionDir;
+      getGCCInstallDir() + "/" + gccTriple + "/include/c++/" + gccVersionDir;
   cxxHeaderSubDirs.push_back(gccTriple);
   return true;
 }
@@ -276,7 +276,7 @@ void Target::addGCCLibstdCXXArgs(const CommandLine &commandLine) {
     return;
   }
 
-  if (!isCXX())
+  if (!isCXXDriver())
     return;
 
   // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++. Its libraries

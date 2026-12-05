@@ -53,7 +53,7 @@ int conf(int, char **, Target &target) {
     buildDir += "/../../build";
   }
 
-  if (!target.determineSDK(target.compilerSDKSources()))
+  if (!target.resolveSDK(target.compilerSDKSources()))
     return 1;
 
   const std::string &sdkPath = target.sdk.path;

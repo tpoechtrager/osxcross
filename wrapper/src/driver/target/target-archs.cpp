@@ -101,7 +101,7 @@ bool Target::checkArchsAreSupported() {
   return true;
 }
 
-bool Target::haveArch(const Arch arch) {
+bool Target::hasArch(const Arch arch) const {
   for (const ArchTarget &archTarget : archs) {
     if (archTarget.arch == arch)
       return true;
@@ -174,7 +174,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
         (optionArch == Arch::X86_64 && arch == Arch::X86_64H) ||
         (optionArch == Arch::X86_64H && arch == Arch::X86_64);
 
-    return x86Pair && !haveArch(optionArch);
+    return x86Pair && !hasArch(optionArch);
   };
 
   for (ArchTarget &archTarget : archs) {

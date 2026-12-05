@@ -37,7 +37,7 @@ namespace target {
 bool Target::isGCC() const { return toolchain::isGCC(compiler); }
 
 // The OSXCross target directory, where ./build_gcc.sh installs GCC.
-std::string Target::gccInstallDir() const {
+std::string Target::getGCCInstallDir() const {
   return execDir + "/..";
 }
 
@@ -61,7 +61,7 @@ bool Target::findGCCInstallation(Arch arch, std::string &installTriple,
   std::vector<std::pair<GCCVersion, std::string>> v;
 
   const std::string headerDir =
-      gccInstallDir() + "/" + gccArchTriple + "/include/c++";
+      getGCCInstallDir() + "/" + gccArchTriple + "/include/c++";
 
   for (const std::string &entry : listFiles(headerDir)) {
     if (entry[0] != '.')
@@ -80,15 +80,15 @@ bool Target::findGCCInstallation(Arch arch, std::string &installTriple,
 // The directory of libgcc and libemutls_w of the GCC found by
 // findGCCInstallation(). The i386 libraries are a multilib of the x86_64 GCC
 // installation.
-std::string Target::gccLibDir(Arch arch) const {
-  return gccInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
+std::string Target::getGCCLibDir(Arch arch) const {
+  return getGCCInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
 // The directory of libstdc++ and libsupc++ of the GCC found by
 // findGCCInstallation().
-std::string Target::gccLibstdcxxDir(Arch arch) const {
-  return gccInstallDir() + "/" + gccTriple + "/lib" +
+std::string Target::getGCCLibstdcxxDir(Arch arch) const {
+  return getGCCInstallDir() + "/" + gccTriple + "/lib" +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
@@ -103,8 +103,8 @@ void Target::addGCCRuntimeLibs(Arch arch) {
   assert(cxxStdlib == CXXStdlib::GCC_LIBSTDCXX);
   assert(!gccVersionDir.empty()); // findGCCInstallation() succeeded
 
-  const std::string libgccDir = gccLibDir(arch);
-  const std::string libstdcxxDir = gccLibstdcxxDir(arch);
+  const std::string libgccDir = getGCCLibDir(arch);
+  const std::string libstdcxxDir = getGCCLibstdcxxDir(arch);
   const bool dynamic = !useStaticGCCRuntime();
 
   // Clang does not use these options when only compiling.

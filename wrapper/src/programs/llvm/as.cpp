@@ -71,7 +71,7 @@ int as(int argc, char **argv, driver::target::Target &target) {
   const char *sdkRoot = getenv("SDKROOT");
 
   if (sdkRoot && sdkRoot[0]) {
-    if (!xcode::determineSDK(target, nullptr))
+    if (!xcode::resolveSDK(target, nullptr))
       return 1;
     target.passSDKToChildProcesses();
   }
@@ -111,7 +111,7 @@ int as(int argc, char **argv, driver::target::Target &target) {
 
   // Run the clang wrapper for the same target, for example
   // x86_64-apple-darwinXX-as -> x86_64-apple-darwinXX-clang.
-  std::string clang = target.buildToolPath("clang");
+  std::string clang = target.getToolPath("clang");
 
   std::vector<std::string> args;
   args.push_back(clang);
