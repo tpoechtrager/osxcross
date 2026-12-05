@@ -150,6 +150,9 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   if (!checkSDKSupportsArchs())
     return false;
 
+  if (isClang())
+    findClangVersion(commandLine);
+
   //
   // Deployment target (-mmacosx-version-min)
   //
@@ -216,8 +219,6 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
   addWrapperArg(compilerArgv0);
 
-  std::string clangIntrinsicPath;
-
   if (isClang()) {
     addWrapperArgs({"-target", triple.str()});
 
@@ -227,14 +228,12 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     if (!buildFlavor.isLLVM() && linkerVersion && linkerVersion[0])
       addWrapperArg(std::string("-mlinker-version=") + linkerVersion);
 
-    if (findClangIntrinsicHeadersAndVersion(commandLine, clangIntrinsicPath)) {
-      // The resource-directory lookup warns when the version is unknown.
-      if (hasArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
-          clangVersion < ClangVersion(3, 5)) {
-        err << "'" << getArchName(Arch::X86_64H) << "' requires clang 3.5 "
-            << "(or later)" << err.endl();
-        return false;
-      }
+    // findClangVersion() warned if the version is unknown.
+    if (hasArch(Arch::X86_64H) && clangVersion != ClangVersion() &&
+        clangVersion < ClangVersion(3, 5)) {
+      err << "'" << getArchName(Arch::X86_64H) << "' requires clang 3.5 "
+          << "(or later)" << err.endl();
+      return false;
     }
 
     addWrapperArgs({"-isysroot", sdk.path});
@@ -261,14 +260,15 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
 
   // Add clang's intrinsic headers, unless the user turns them off or chooses
   // them with -resource-dir.
-  if (isClang() && !clangIntrinsicPath.empty()) {
+  if (isClang() && !clangResourceDir.empty()) {
     if (commandLine.noStdinc || commandLine.noBuiltininc ||
         commandLine.resourceDirGiven) {
       if (getDebugLevel() > 0)
         dbg << "clang's intrinsic headers not added (-resource-dir, "
             << "-nostdinc or -nobuiltininc given)" << dbg.endl();
     } else {
-      addWrapperArgs({"-isystem", clangIntrinsicPath});
+      addWrapperArgs(
+          {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});
     }
   }
 

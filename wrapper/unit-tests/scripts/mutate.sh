@@ -220,8 +220,8 @@ variant unknown-compiler-gets-cxx-headers driver/target/target.cpp \
   $'  if (true) {\n    if (!resolveCXXStdlib(lowestTarget))'
 
 variant cxx-headers-after-intrinsics driver/target/target.cpp \
-  'addWrapperArgs({"-isystem", clangIntrinsicPath});' \
-  'wrapperArgs.insert(wrapperArgs.end() - (cxxHeaderPath.empty() ? 0 : 2 + 2 * cxxHeaderSubDirs.size()), {"-isystem", clangIntrinsicPath});'
+  $'      addWrapperArgs(\n          {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});' \
+  'wrapperArgs.insert(wrapperArgs.end() - (cxxHeaderPath.empty() ? 0 : 2 + 2 * cxxHeaderSubDirs.size()), {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});'
 
 variant compiler-path-not-set main.cpp \
   '  prependEnvVariable("COMPILER_PATH", target.execDir);' \
@@ -240,8 +240,8 @@ variant gcc-sdkroot-not-passed driver/target/target-sdk.cpp \
   '(void)sdk;'
 
 variant intrinsics-first-version-wins driver/target/target-clang.cpp \
-  'if (!intrinDir.empty() && cv > bestVersion) {' \
-  'if (!intrinDir.empty() && bestVersion == ClangVersion()) {'
+  $'      if (!findClangIntrinsicHeaders(versionDir).empty() &&\n          cv > bestVersion) {' \
+  $'      if (!findClangIntrinsicHeaders(versionDir).empty() &&\n          bestVersion == ClangVersion()) {'
 
 variant intrinsic-path-legacy-form-dropped driver/target/target-clang.cpp \
   '    dirs.push_back(clangBinDir + intrinsicPath);' \

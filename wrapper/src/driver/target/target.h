@@ -136,10 +136,23 @@ struct Target {
   //
 
   bool isClang() const;
-  bool findClangIntrinsicHeadersAndVersion(const CommandLine &commandLine,
-                                           std::string &path);
+  // Sets clangResourceDir and clangVersion. It looks for <version>
+  // directories with the intrinsic headers in the directory of
+  // -foc-intrinsic-path, then next to the compiler, such as
+  // <compiler dir>/../lib/clang/23. In the first directory that has one, the
+  // highest version wins. Without one, it asks the compiler with
+  // -print-resource-dir and, if the directory name has no version, with
+  // --version. Prints a warning and returns false if it finds no directory
+  // with the intrinsic headers; clangVersion then stays unknown.
+  bool findClangVersion(const CommandLine &commandLine);
+  // Returns <resourceDir>/include or <resourceDir>, whichever contains the
+  // intrinsic headers, or an empty string.
+  static std::string findClangIntrinsicHeaders(const std::string &resourceDir);
 
-  ClangVersion clangVersion; // see findClangIntrinsicHeadersAndVersion()
+  ClangVersion clangVersion; // see findClangVersion()
+  // The resource directory of Clang, which has the intrinsic headers. Empty
+  // if findClangVersion() found none.
+  std::string clangResourceDir;
 
   //
   // target-gcc.cpp: GCC and the GCC that ./build_gcc.sh installs

@@ -38,8 +38,7 @@ namespace target {
 
 bool Target::isClang() const { return toolchain::isClang(compiler); }
 
-bool Target::findClangIntrinsicHeadersAndVersion(
-    const CommandLine &commandLine, std::string &path) {
+bool Target::findClangVersion(const CommandLine &commandLine) {
   assert(isClang());
 
   auto warnHeadersNotFound = [](const std::string &reason) {
@@ -55,34 +54,21 @@ bool Target::findClangIntrinsicHeadersAndVersion(
   if (compilerPath.empty())
     return warnHeadersNotFound("compiler path is empty");
 
-  static constexpr const char *IntrinHeader = "xmmintrin.h";
-
   std::string clangBinDir = compilerPath;
   stripFileName(clangBinDir);
 
   // Every successful lookup ends here.
-  auto found = [&](const std::string &intrinDir, const ClangVersion &cv) {
-    path = intrinDir;
+  auto found = [&](const std::string &resourceDir, const ClangVersion &cv) {
+    clangResourceDir = resourceDir;
     clangVersion = cv;
     return true;
-  };
-
-  // Returns <dir>/include or <dir>, whichever contains xmmintrin.h, or an
-  // empty string.
-  auto findHeaderDir = [](const std::string &dir) -> std::string {
-    for (const std::string &d : { dir + "/include", dir }) {
-      if (fileExists(d + "/" + IntrinHeader))
-        return d;
-    }
-
-    return std::string();
   };
 
   // Looks for <dir>/<version>/include/xmmintrin.h or
   // <dir>/<version>/xmmintrin.h; the highest version wins.
   auto tryDir = [&](const std::string &dir) {
     ClangVersion bestVersion;
-    std::string bestPath;
+    std::string bestDir;
 
     for (const std::string &file : listFiles(dir)) {
       if (file[0] == '.' || !dirExists(dir + "/" + file))
@@ -93,18 +79,19 @@ bool Target::findClangIntrinsicHeadersAndVersion(
       if (cv == ClangVersion())
         continue;
 
-      const std::string intrinDir = findHeaderDir(dir + "/" + file);
+      const std::string versionDir = dir + "/" + file;
 
-      if (!intrinDir.empty() && cv > bestVersion) {
+      if (!findClangIntrinsicHeaders(versionDir).empty() &&
+          cv > bestVersion) {
         bestVersion = cv;
-        bestPath = intrinDir;
+        bestDir = versionDir;
       }
     }
 
     if (bestVersion == ClangVersion())
       return false;
 
-    return found(bestPath, bestVersion);
+    return found(bestDir, bestVersion);
   };
 
   std::vector<std::string> dirs;
@@ -185,9 +172,7 @@ bool Target::findClangIntrinsicHeadersAndVersion(
                                " -print-resource-dir' returned an empty "
                                "resource directory");
 
-  const std::string intrinDir = findHeaderDir(resourceDir);
-
-  if (intrinDir.empty())
+  if (findClangIntrinsicHeaders(resourceDir).empty())
     return warnHeadersNotFound("resource directory '" + resourceDir +
                                "' returned by '" + compilerPath +
                                " -print-resource-dir' contains no "
@@ -224,7 +209,16 @@ bool Target::findClangIntrinsicHeadersAndVersion(
     }
   }
 
-  return found(intrinDir, cv);
+  return found(resourceDir, cv);
+}
+
+std::string Target::findClangIntrinsicHeaders(const std::string &resourceDir) {
+  for (const std::string &dir : {resourceDir + "/include", resourceDir}) {
+    if (fileExists(dir + "/xmmintrin.h"))
+      return dir;
+  }
+
+  return std::string();
 }
 
 } // namespace target
