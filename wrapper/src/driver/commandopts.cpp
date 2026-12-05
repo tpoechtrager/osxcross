@@ -65,7 +65,7 @@ OSVersion parseVersionMin(const char *val) {
 OSVersion parseTargetOS(const char *val) {
   const OSVersion version = parseMacOSName(val);
 
-  if (!version.num())
+  if (!version.isSet())
     err << "'-mtargetos=" << val << "': expected 'macos<version>' or "
         << "'macosx<version>'" << err.endl();
 
@@ -149,7 +149,7 @@ bool ignoreTargetVariant(const ParsedOption &opt) {
 bool targetOS(const ParsedOption &opt) {
   const OSVersion version = parseTargetOS(opt.val);
 
-  if (!version.num())
+  if (!version.isSet())
     return false;
 
   if (opt.target.isGCC())
@@ -460,7 +460,7 @@ bool xarch(const ParsedOption &opt) {
     const OSVersion version =
         targetOSValue ? parseTargetOS(value) : parseVersionMin(value);
 
-    if (targetOSValue && !version.num())
+    if (targetOSValue && !version.isSet())
       return false;
 
     if (gccDeploymentTarget)

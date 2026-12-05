@@ -211,7 +211,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Deployment target (-mmacosx-version-min)
   //
 
-  if (!commonTarget.num()) {
+  if (!commonTarget.isSet()) {
     // The default of the build (-DOSXCROSS_DEFAULT_DEPLOYMENT_TARGET=XX). It
     // is raised to what the C++ library needs and, for GCC and other
     // compilers, to what the architectures need. For Clang, the target of

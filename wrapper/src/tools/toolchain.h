@@ -49,6 +49,9 @@ struct OSVersion {
     return major * 10000 + minor * 100 + patch;
   }
 
+  // False for 0.0.0, which stands for an unknown or missing version.
+  constexpr bool isSet() const { return num() != 0; }
+
   constexpr bool operator>(const OSVersion &osNum) const {
     return num() > osNum.num();
   }

@@ -44,7 +44,7 @@ Target::SDKSource::Use checkSDK(const std::string &value) {
   if (value == "macosx" || value == "macosx.internal" || value == "/" ||
       value.empty())
     return Target::SDKSource::Use::DEFAULT_SDK;
-  if (parseSDKName(value).num())
+  if (parseSDKName(value).isSet())
     return Target::SDKSource::Use::NAME;
   return Target::SDKSource::Use::PATH;
 }

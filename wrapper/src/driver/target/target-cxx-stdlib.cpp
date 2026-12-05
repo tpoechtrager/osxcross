@@ -138,7 +138,7 @@ bool Target::resolveCXXStdlibs() {
 bool Target::isLibCXXDefault() const {
   OSVersion deploymentTarget = lowestDeploymentTarget();
 
-  if (!deploymentTarget.num())
+  if (!deploymentTarget.isSet())
     deploymentTarget = sdk.version;
 
   return hasLibCXX() && isClang() &&

@@ -76,7 +76,7 @@ bool Target::findClangVersion(const CommandLine &commandLine) {
 
       const ClangVersion cv = parseClangVersionFromDirName(file.c_str());
 
-      if (cv == ClangVersion())
+      if (!cv.isSet())
         continue;
 
       const std::string versionDir = dir + "/" + file;
@@ -88,7 +88,7 @@ bool Target::findClangVersion(const CommandLine &commandLine) {
       }
     }
 
-    if (bestVersion == ClangVersion())
+    if (!bestVersion.isSet())
       return false;
 
     return found(bestDir, bestVersion);
@@ -181,7 +181,7 @@ bool Target::findClangVersion(const CommandLine &commandLine) {
   // The resource directory is usually <prefix>/lib/clang/<version>.
   ClangVersion cv = parseClangVersionFromDirName(getFileName(resourceDir));
 
-  if (cv == ClangVersion()) {
+  if (!cv.isSet()) {
     // No version in the path (NixOS: .../resource-root), so parse
     // "... clang version X.Y.Z ..." or "Apple LLVM version X.Y.Z" from
     // --version. -dumpversion is not used because Clang < 14 prints 4.2.1.
@@ -198,12 +198,12 @@ bool Target::findClangVersion(const CommandLine &commandLine) {
 
         if (pos != std::string::npos) {
           cv = parseClangVersion(version.c_str() + pos + strlen(needle));
-          if (cv != ClangVersion())
+          if (cv.isSet())
             break;
         }
       }
 
-      if (cv == ClangVersion())
+      if (!cv.isSet())
         warnVersionNotFound("unrecognized output from '" + compilerPath +
                             " --version'");
     }

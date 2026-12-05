@@ -206,7 +206,7 @@ int showSDKPath(Target &target, char **) {
 int showSDKVersion(Target &target, char **) {
   // As with Apple's xcrun for an SDK without the item. SDKSettings.json,
   // SDKSettings.plist and the directory name were already tried.
-  if (!target.sdk.version.num()) {
+  if (!target.sdk.version.isSet()) {
     err << "xcrun: error: unable to lookup item 'SDKVersion' in SDK '"
         << target.sdk.path << "'" << err.endl();
     return 1;

@@ -172,7 +172,7 @@ int ld(int argc, char **argv, driver::target::Target &target) {
     if (minimumVersion) {
       minimum = minimumVersion;
     } else if (envMinimum &&
-               tools::toolchain::parseOSVersion(envMinimum).num()) {
+               tools::toolchain::parseOSVersion(envMinimum).isSet()) {
       minimum = envMinimum;
     } else {
       // As in Target::buildCompilerCommand(): the default of the build,
@@ -181,7 +181,7 @@ int ld(int argc, char **argv, driver::target::Target &target) {
       tools::toolchain::OSVersion defaultMinimum =
           tools::buildconfig::getDefaultDeploymentTarget();
 
-      if (!defaultMinimum.num())
+      if (!defaultMinimum.isSet())
         defaultMinimum = sdkVersion;
 
       const tools::toolchain::Arch arch =
@@ -200,7 +200,7 @@ int ld(int argc, char **argv, driver::target::Target &target) {
 
     if (sdkVersionArg)
       sdk = sdkVersionArg;
-    else if (sdkVersion.num())
+    else if (sdkVersion.isSet())
       sdk = sdkVersion.shortStr();
 
     args.insert(args.begin() + 1,

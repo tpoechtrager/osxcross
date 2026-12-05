@@ -99,10 +99,10 @@ variant empty-linker-version-passed-on driver/target/target.cpp \
   'if (linkerVersion)'
 
 variant sdk-plist-ignored tools/sdk.cpp \
-  'if (!sdkInfo.version.num()) {' 'if (false) {'
+  'if (!sdkInfo.version.isSet()) {' 'if (false) {'
 
 variant sdk-plist-beats-json tools/sdk.cpp \
-  'if (!sdkInfo.version.num()) {' 'if (true) {'
+  'if (!sdkInfo.version.isSet()) {' 'if (true) {'
 
 variant xcrun-status-1 programs/xcode/xcrun.cpp \
   'constexpr int UsageError = 64;' 'constexpr int UsageError = 1;'
@@ -132,7 +132,7 @@ variant ld-macosx-version-min-passed programs/llvm/ld.cpp \
 
 variant ld-env-deployment-target-ignored programs/llvm/ld.cpp \
   '} else if (envMinimum &&
-               tools::toolchain::parseOSVersion(envMinimum).num()) {' \
+               tools::toolchain::parseOSVersion(envMinimum).isSet()) {' \
   '} else if (false) {'
 
 variant ld-sdk-version-passed-on programs/llvm/ld.cpp \
@@ -444,7 +444,7 @@ variant macports-pkgconfig-no-colon driver/target/target-macports.cpp \
   $'    if (!path.empty())\n      path += \' \';'
 
 variant sw-vers-invalid-version-not-sdk programs/macos/sw_vers.cpp \
-  'if (!osNum.num()) {' 'if (false) {'
+  'if (!osNum.isSet()) {' 'if (false) {'
 
 variant xcodebuild-nonstring-kept programs/xcode/xcodebuild.cpp \
   'values.erase(root.keys[i]);' '(void)i;'

@@ -316,8 +316,8 @@ bool AppleTriple::parse(const char *str, bool allowOnlyDarwinAsOsName,
   // and for darwin, one of macOS.
   const char *versionStr = osPart.c_str() + strlen(osName);
 
-  if (*versionStr && (!parseOSVersion(versionStr, /*strict=*/true).num() ||
-                      !getOSVersion(osPart).num()))
+  if (*versionStr && (!parseOSVersion(versionStr, /*strict=*/true).isSet() ||
+                      !getOSVersion(osPart).isSet()))
     return fail("invalid version '" + std::string(versionStr) +
                 "' in OS '" + osPart + "'");
 

@@ -124,7 +124,7 @@ int sdkInfo(Target &target) {
   // If the SDK version is unknown, there is nothing to print for SDKVersion
   // and PlatformVersion. Asking for one of them, or for all keys, is then an
   // error instead of printing "0.0".
-  if (!target.sdk.version.num()) {
+  if (!target.sdk.version.isSet()) {
     bool needsVersion = keys.empty();
 
     for (const char *key : keys) {

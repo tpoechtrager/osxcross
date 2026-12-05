@@ -50,7 +50,7 @@ int sw_vers(int argc, char **argv, Target &target) {
     else
       osNum = getDefaultDeploymentTarget();
 
-    if (!osNum.num()) {
+    if (!osNum.isSet()) {
       // The version is known even if the SDK directory does not exist.
       target.resolveSDK(target.compilerSDKSources(), true);
       osNum = target.sdk.version;

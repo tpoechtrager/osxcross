@@ -118,7 +118,7 @@ TEST("parseOSVersion strict rejects everything else") {
   for (const char *text : invalid) {
     ut::Context context(ut::quote(text));
     const OSVersion version = parseOSVersion(text, /*strict=*/true);
-    CHECK_EQ(version.num(), 0);
+    CHECK(!version.isSet());
   }
 }
 
@@ -134,7 +134,7 @@ TEST("parseOSVersion is not confused by an embedded NUL") {
 TEST("default constructed version is 0.0.0") {
   const OSVersion version;
   CHECK_VERSION(version, 0, 0, 0);
-  CHECK_EQ(version.num(), 0);
+  CHECK(!version.isSet());
 }
 
 TEST("comparison operators order by major, minor and patch") {
@@ -189,6 +189,12 @@ TEST("num packs the version as major*10000+minor*100+patch") {
   CHECK_EQ(OSVersion(12, 0).num(), 120000);
   CHECK_EQ(OSVersion(27, 3, 99).num(), 270399);
   CHECK_EQ(OSVersion().num(), 0);
+}
+
+TEST("isSet is false only for 0.0.0") {
+  CHECK(!OSVersion().isSet());
+  CHECK(OSVersion(0, 0, 1).isSet());
+  CHECK(OSVersion(10, 4).isSet());
 }
 
 TEST("matchesString") {

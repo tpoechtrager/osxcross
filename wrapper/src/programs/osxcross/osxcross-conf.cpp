@@ -58,7 +58,7 @@ int conf(int, char **, Target &target) {
 
   const std::string &sdkPath = target.sdk.path;
 
-  if (!osxVersionMin.num())
+  if (!osxVersionMin.isSet())
     osxVersionMin = target.sdk.version;
 
   if (!ltoPath)

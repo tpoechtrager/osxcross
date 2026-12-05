@@ -155,17 +155,17 @@ OSVersion Target::commonDeploymentTarget(const CommandLine &commandLine) {
   const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
   const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
   const bool macosTripleVersion =
-      commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple;
+      commandLine.hasUserTriple() && tripleVersion.isSet() && !darwinTriple;
   OSVersion commonTarget = macosTripleVersion ? tripleVersion : OSVersion();
 
   if (char *p = getenv("MACOSX_DEPLOYMENT_TARGET")) {
-    if (!commonTarget.num())
+    if (!commonTarget.isSet())
       commonTarget = parseOSVersion(p);
 
     unsetenv("MACOSX_DEPLOYMENT_TARGET");
   }
 
-  if (commandLine.hasUserTriple() && darwinTriple && !commonTarget.num())
+  if (commandLine.hasUserTriple() && darwinTriple && !commonTarget.isSet())
     commonTarget = tripleVersion;
 
   return commonTarget;
@@ -175,7 +175,7 @@ OSVersion Target::lowestDeploymentTarget() const {
   OSVersion lowest;
 
   for (const ArchTarget &archTarget : archs) {
-    if (!lowest.num() || archTarget.deploymentTarget < lowest)
+    if (!lowest.isSet() || archTarget.deploymentTarget < lowest)
       lowest = archTarget.deploymentTarget;
   }
 
@@ -196,7 +196,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
   const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
   const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
   const bool macosTripleVersion =
-      commandLine.hasUserTriple() && tripleVersion.num() && !darwinTriple;
+      commandLine.hasUserTriple() && tripleVersion.isSet() && !darwinTriple;
 
   bool tripleWarned = false;
   // The architectures whose target the user gave with -Xarch_, so that the
@@ -221,7 +221,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
 
       if (option.targetOS)
         targetOS = &option;
-      else if (option.version.num())
+      else if (option.version.isSet())
         versionMin = &option;
     }
 
@@ -251,7 +251,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
       }
 
       target = tripleVersion;
-    } else if (last && last->version.num()) {
+    } else if (last && last->version.isSet()) {
       target = last->version;
 
       if (last->arch != Arch::UNKNOWN_ARCH)

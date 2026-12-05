@@ -157,7 +157,7 @@ void Target::passSDKToChildProcesses() const {
 }
 
 bool Target::checkSDKVersion() const {
-  if (!sdk.version.num()) {
+  if (!sdk.version.isSet()) {
     err << "cannot determine the version of the macOS SDK '" << sdk.path
         << "' (neither SDKSettings.json, SDKSettings.plist nor the "
         << "directory name has one)"
@@ -181,7 +181,7 @@ bool Target::checkSDKSupportsArchs() {
       return false;
     }
 
-    if (lastSDK.num() && sdk.version > lastSDK) {
+    if (lastSDK.isSet() && sdk.version > lastSDK) {
       err << "Architecture '" << getArchName(arch) << "' requires macOS "
           << lastSDK.shortStr() << " SDK (or earlier)" << err.endl();
       return false;
@@ -203,7 +203,7 @@ bool Target::checkSDKSupportsDeploymentTargets() const {
   }
 
   if (getenv("OSXCROSS_CHECK_MIN_DEPLOYMENT_TARGET")) {
-    if (!sdk.minDeploymentTarget.num()) {
+    if (!sdk.minDeploymentTarget.isSet()) {
       warn << "OSXCROSS_CHECK_MIN_DEPLOYMENT_TARGET is set, but the SDK does "
            << "not state a minimum deployment target" << warn.endl();
     } else if (lowestTarget < sdk.minDeploymentTarget) {

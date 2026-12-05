@@ -140,7 +140,7 @@ SDKInfo readSDKInfo(const std::string &path, const char *from) {
   // states the version and the canonical name. Its MaximumDeploymentTarget
   // is not used: up to SDK 10.12 it has no patch level ("10.6" instead of
   // 10.6.99), so patch releases such as 10.6.8 would be rejected.
-  if (!sdkInfo.version.num()) {
+  if (!sdkInfo.version.isSet()) {
     std::string plistData;
     plist::Value plistSettings;
 
@@ -161,14 +161,14 @@ SDKInfo readSDKInfo(const std::string &path, const char *from) {
 
   // If neither file provides a version, use the name of the SDK directory
   // as fallback.
-  if (!sdkInfo.version.num())
+  if (!sdkInfo.version.isSet())
     sdkInfo.version.set(parseSDKVersionFromDirName(path),
                         From::DIRECTORY_NAME);
 
   // SDKs since 11.0 state the maximum as their version with patch level 99
   // (27.3.99), so that any patch release is accepted. SDKs without a maximum
   // get the same.
-  if (!sdkInfo.maxDeploymentTarget.num() && sdkInfo.version.num())
+  if (!sdkInfo.maxDeploymentTarget.isSet() && sdkInfo.version.isSet())
     sdkInfo.maxDeploymentTarget.set(
         OSVersion(sdkInfo.version.major, sdkInfo.version.minor, 99),
         From::SDK_VERSION);
@@ -190,7 +190,7 @@ std::string findSDKByName(const std::string &sdkDir, const std::string &name) {
   std::vector<std::string> files = listFiles(sdkDir);
   std::string found;
 
-  if (!version.num())
+  if (!version.isSet())
     return found;
 
   std::sort(files.begin(), files.end());
@@ -233,7 +233,7 @@ void printSDKInfo(const SDKInfo &sdk) {
 
   std::vector<Row> rows;
 
-  if (sdk.version.num())
+  if (sdk.version.isSet())
     rows.push_back({"version", sdk.version.shortStr(),
                     SDKInfo::getValueSource(sdk.version.from)});
   else
@@ -241,12 +241,12 @@ void printSDKInfo(const SDKInfo &sdk) {
                     "not in SDKSettings.json, SDKSettings.plist or the "
                     "directory name"});
 
-  if (sdk.minDeploymentTarget.num())
+  if (sdk.minDeploymentTarget.isSet())
     rows.push_back({"min deployment target",
                     sdk.minDeploymentTarget.displayStr(),
                     SDKInfo::getValueSource(sdk.minDeploymentTarget.from)});
 
-  if (sdk.maxDeploymentTarget.num())
+  if (sdk.maxDeploymentTarget.isSet())
     rows.push_back({"max deployment target",
                     sdk.maxDeploymentTarget.displayStr(),
                     SDKInfo::getValueSource(sdk.maxDeploymentTarget.from)});
