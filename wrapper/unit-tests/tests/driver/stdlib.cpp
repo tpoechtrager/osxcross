@@ -1227,6 +1227,137 @@ TEST("libstdc++ of an SDK leaves the architecture directory to Clang") {
 }
 
 //
+// Options of the user that turn off the libraries
+//
+
+// With -nostdlib, --no-standard-libraries and -nodefaultlibs, Clang 23.1.5
+// and GCC 16.1.0 link none of their libraries, with -nostdlib++ only the
+// C++ library. Clang 6.0.1 to 23.1.5 apply them after -Xarch_<arch> to that
+// slice only (measured with -###).
+
+namespace {
+
+const char *const NoDefaultLibsOptions[] = {"-nostdlib",
+                                            "--no-standard-libraries",
+                                            "-nodefaultlibs"};
+
+// True if one of the arguments contains part.
+bool hasArgWith(const StringVector &args, const std::string &part) {
+  for (const std::string &arg : args) {
+    if (arg.find(part) != std::string::npos)
+      return true;
+  }
+  return false;
+}
+
+} // unnamed namespace
+
+TEST("clang++-gstdc++ links no libraries for -nostdlib and -nodefaultlibs") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+
+  for (const char *option : NoDefaultLibsOptions) {
+    ut::Context context(option);
+    const Run run = inst.run("o64-clang++-gstdc++", {"a.o", option});
+    checkSucceeded(run);
+    CHECK_EQ(run.args.back(), option);
+    CHECK(run.has("-femulated-tls"));
+    CHECK(!hasArgWith(run.args, "/lib/lib"));
+    CHECK(!run.has("-lc"));
+
+    const Run shared = inst.run("o64-clang++-gstdc++", {option, "a.o"},
+                                {"OSXCROSS_GCC_NO_STATIC_RUNTIME=1"});
+    checkSucceeded(shared);
+    CHECK_EQ(shared.allArgsAfter("-l"), StringVector());
+    CHECK(!shared.has("-lc"));
+  }
+}
+
+TEST("clang++-gstdc++ keeps libgcc and libc for -nostdlib++") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const std::string base = inst.binDir() + "/../x86_64-apple-darwin27.3";
+  const std::string gcc = inst.binDir() +
+                          "/../lib/gcc/x86_64-apple-darwin27.3/16.1.0";
+
+  const Run run = inst.run("o64-clang++-gstdc++", {"a.o", "-nostdlib++"});
+  checkSucceeded(run);
+  CHECK_EQ(run.args.back(), "-nostdlib++");
+  CHECK(!run.has(base + "/lib/libstdc++.a"));
+  CHECK(!run.has(base + "/lib/libsupc++.a"));
+  CHECK(run.has(gcc + "/libgcc.a"));
+  CHECK(run.has(gcc + "/libgcc_eh.a"));
+  CHECK(run.has("-lc"));
+
+  const Run shared = inst.run("o64-clang++-gstdc++", {"a.o", "-nostdlib++"},
+                              {"OSXCROSS_GCC_NO_STATIC_RUNTIME=1"});
+  checkSucceeded(shared);
+  CHECK_EQ(shared.allArgsAfter("-l"), StringVector({"gcc", "gcc_eh"}));
+  CHECK(shared.has("-lc"));
+}
+
+TEST("-nostdlib turns off the libraries of each architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+
+  for (const char *option : NoDefaultLibsOptions) {
+    ut::Context context(option);
+    const Run run = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64",
+                                       "-Xarch_x86_64",
+                                       "-stdlib=gcc-libstdc++", "a.o",
+                                       option},
+                             {"OSXCROSS_NO_EXTENSION_WARNINGS=1"});
+    checkSucceeded(run);
+    CHECK_EQ(run.args.back(), option);
+    const StringVector x86Args = xarchArgs(run, "x86_64");
+    CHECK(!x86Args.empty());
+    CHECK(!hasArgWith(x86Args, "/lib/lib"));
+    CHECK(!hasArgWith(x86Args, "-Wl,-l"));
+    CHECK(!hasArgWith(xarchArgs(run, "arm64"), "-Wl,"));
+  }
+}
+
+TEST("-Xarch_<arch> -nostdlib turns off the libraries of one architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const std::string root = inst.binDir() + "/..";
+
+  for (const char *option : NoDefaultLibsOptions) {
+    ut::Context context(option);
+    const Run run = inst.run("o64-clang++-gstdc++",
+                             {"-arch", "x86_64", "-arch", "arm64",
+                              "a.o", "-Xarch_arm64", option});
+    checkSucceeded(run);
+    REQUIRE(run.args.size() >= 2);
+    CHECK_EQ(run.args[run.args.size() - 2], "-Xarch_arm64");
+    CHECK_EQ(run.args.back(), option);
+    CHECK(!hasArgWith(xarchArgs(run, "arm64"), "/lib/lib"));
+    CHECK(!hasArgWith(xarchArgs(run, "arm64"), "-Wl,-l"));
+    CHECK(hasArgWith(xarchArgs(run, "x86_64"),
+                     root + "/x86_64-apple-darwin27.3/lib/libstdc++.a"));
+    CHECK(hasArgWith(xarchArgs(run, "x86_64"), "-Wl,-lc"));
+  }
+
+  const Run cxx = inst.run("o64-clang++-gstdc++",
+                           {"-arch", "x86_64", "-arch", "arm64",
+                            "-Xarch_x86_64", "-nostdlib++", "a.o"});
+  checkSucceeded(cxx);
+  const StringVector x86Args = xarchArgs(cxx, "x86_64");
+  CHECK(!hasArgWith(x86Args, "/libstdc++.a"));
+  CHECK(!hasArgWith(x86Args, "/libsupc++.a"));
+  CHECK(hasArgWith(x86Args, "/libgcc.a"));
+  CHECK(hasArgWith(x86Args, "-Wl,-lc"));
+  CHECK(hasArgWith(xarchArgs(cxx, "arm64"), "/libstdc++.a"));
+
+  // An architecture that is not built changes nothing.
+  const Run other = inst.run("o64-clang++-gstdc++",
+                             {"-Xarch_arm64", "-nostdlib", "a.o"});
+  checkSucceeded(other);
+  CHECK(hasArgWith(other.args, "/libstdc++.a"));
+  CHECK(other.has("-lc"));
+}
+
+//
 // The default C++ library of Clang
 //
 

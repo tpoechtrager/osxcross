@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "tools/tools.h"
+#include "driver/commandopts.h"
 #include "driver/target/target.h"
 
 namespace driver {
@@ -101,7 +102,8 @@ Target::getGCCLibstdcxxDir(Arch arch, const std::string &installTriple) const {
 //
 // The i386 libraries are a multilib of the x86_64 GCC installation. The
 // arguments go to dest.
-void Target::addGCCRuntimeLibs(Arch arch, StringVector &dest) {
+void Target::addGCCRuntimeLibs(const CommandLine &commandLine, Arch arch,
+                               StringVector &dest) {
   std::string installTriple;
   std::string versionDir;
 
@@ -112,6 +114,11 @@ void Target::addGCCRuntimeLibs(Arch arch, StringVector &dest) {
   const std::string libgccDir = getGCCLibDir(arch, installTriple, versionDir);
   const std::string libstdcxxDir = getGCCLibstdcxxDir(arch, installTriple);
   const bool dynamic = !useStaticGCCRuntime();
+  // As with Clang and GCC, -nostdlib and -nodefaultlibs turn off all of
+  // these libraries, -nostdlib++ only those of the C++ library.
+  const bool noDefaultLibs = hasOptionForArch(commandLine.noDefaultLibs, arch);
+  const bool noStdlibCXX =
+      noDefaultLibs || hasOptionForArch(commandLine.noStdlibCXX, arch);
 
   // Clang does not use these options when only compiling.
   StringVector args;
@@ -134,23 +141,30 @@ void Target::addGCCRuntimeLibs(Arch arch, StringVector &dest) {
     }
   };
 
-  addLib(libstdcxxDir, "stdc++");
-  addLib(libstdcxxDir, "supc++");
-  addLib(libgccDir, "gcc");
+  if (!noStdlibCXX) {
+    addLib(libstdcxxDir, "stdc++");
+    addLib(libstdcxxDir, "supc++");
+  }
+
   // Fix #484: use the system unwinder with modern Darwin GCC runtimes.
   // https://github.com/tpoechtrager/osxcross/issues/484
   // Older GCC installations do not provide the weak emulated-TLS archive.
   const bool useSystemUnwinder = fileExists(libgccDir + "/libemutls_w.a");
-  if (useSystemUnwinder) {
-    addLib(libgccDir, "emutls_w");
-    // Heap trampoline support is not present in every GCC version.
-    if (fileExists(libgccDir + "/libheapt_w.a"))
-      addLib(libgccDir, "heapt_w");
-  } else {
-    addLib(libgccDir, "gcc_eh");
-  }
 
-  args.push_back("-lc");
+  if (!noDefaultLibs) {
+    addLib(libgccDir, "gcc");
+
+    if (useSystemUnwinder) {
+      addLib(libgccDir, "emutls_w");
+      // Heap trampoline support is not present in every GCC version.
+      if (fileExists(libgccDir + "/libheapt_w.a"))
+        addLib(libgccDir, "heapt_w");
+    } else {
+      addLib(libgccDir, "gcc_eh");
+    }
+
+    args.push_back("-lc");
+  }
 
   // Fix #484: Clang can emit compact-unwind-only frames.
   // Preserve them for the system unwinder; the legacy GCC unwinder needs

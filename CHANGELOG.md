@@ -50,12 +50,16 @@ All notable changes to OSXCross, newest first.
 
 ### Fixed
 
-- wrapper: `clang` compiles C++ files with the selected C++ library. It now gets `-stdlib=` and  
-  `-nostdinc++` like `clang++`. Before, Clang also added the headers of its default library, and the  
-  compile failed with `-stdlib=gcc-libstdc++`, with the libstdc++ of an SDK and with a Clang that  
-  has its own libc++ headers.
-- wrapper: With Clang, each architecture of a universal binary gets its own deployment target.  
-  With a default of 10.13, `-arch x86_64 -arch arm64` built both for 11.0. x86_64 now gets 10.13.
+- wrapper:
+  - `-nostdlib`, `-nodefaultlibs` and `-nostdlib++`, also after `-Xarch_<arch>`, turn off the  
+    libraries that OSXCross links for `-stdlib=gcc-libstdc++` and for GCC with libc++. Before, these  
+    libraries were still linked.
+  - `clang` compiles C++ files with the selected C++ library. It now gets `-stdlib=` and  
+    `-nostdinc++` like `clang++`. Before, Clang also added the headers of its default library, and  
+    the compile failed with `-stdlib=gcc-libstdc++`, with the libstdc++ of an SDK and with a Clang  
+    that has its own libc++ headers.
+  - With Clang, each architecture of a universal binary gets its own deployment target.  
+    With a default of 10.13, `-arch x86_64 -arch arm64` built both for 11.0. x86_64 now gets 10.13.
 
 ## v3.2.1
 

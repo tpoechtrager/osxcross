@@ -496,6 +496,61 @@ TEST("GCC 13 and later with libc++ add no libgcc option") {
   CHECK(!run.has("-lemutls_w"));
 }
 
+// GCC 16.1.0 links none of its libraries with -nostdlib,
+// --no-standard-libraries and -nodefaultlibs, and leaves out only the C++
+// library with -nostdlib++ (measured with -###).
+TEST("GCC with libc++ links no libraries for -nostdlib and -nodefaultlibs") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  inst.linkSDK("MacOSX10.13.sdk");
+  inst.installFakeGCC("12.4.0");
+  REQUIRE(ut::writeFile(inst.root() + "/lib/gcc/x86_64-apple-darwin17/"
+                                      "12.4.0/libemutls_w.a",
+                        ""));
+  const std::string sdk = inst.sdkPath("MacOSX10.13.sdk");
+
+  const Run plain = inst.run("o64-g++-libc++",
+                             {"-isysroot", sdk, "a.o", "-o", "a.out"});
+  checkSucceeded(plain);
+  CHECK(plain.has("-lemutls_w"));
+  CHECK(plain.has("-lgcc_s.10.5"));
+
+  for (const char *option :
+       {"-nostdlib", "--no-standard-libraries", "-nodefaultlibs"}) {
+    ut::Context context(option);
+    const Run run = inst.run("o64-g++-libc++",
+                             {"-isysroot", sdk, "a.o", option});
+    checkSucceeded(run);
+    CHECK_EQ(run.args.back(), option);
+
+    for (const char *lib :
+         {"-lc", "-lc++", "-lemutls_w", "-lgcc", "-lgcc_s.10.5"})
+      CHECK(!run.has(lib));
+  }
+}
+
+TEST("GCC with libc++ keeps libgcc for -nostdlib++") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  inst.linkSDK("MacOSX10.13.sdk");
+  inst.installFakeGCC("13.1.0");
+  const Run run = inst.run("o64-g++-libc++",
+                           {"-isysroot", inst.sdkPath("MacOSX10.13.sdk"),
+                            "-nostdlib++", "a.o", "-o", "a.out"});
+  checkSucceeded(run);
+  CHECK(!run.has("-lc++"));
+  CHECK(run.has("-lgcc_s.10.5"));
+
+  // Before GCC 13, the wrapper puts back libc and libgcc itself.
+  Installation gcc12;
+  gcc12.installFakeGCC("12.4.0");
+  addEmutls(gcc12, "12.4.0");
+  const Run old = gcc12.run("x86_64-apple-darwin27.3-g++-libc++",
+                            {"-nostdlib++", "a.o", "-o", "a.out"});
+  checkSucceeded(old);
+  CHECK(!old.has("-lc++"));
+  CHECK(old.has("-lc"));
+  CHECK(old.orderOf("-lemutls_w", "-lgcc"));
+}
+
 TEST("GCC takes its version from the installation") {
   // The directory name decides, not what the driver says.
   Installation inst;

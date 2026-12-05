@@ -454,6 +454,29 @@ variant gcc-header-gets-static-runtime driver/target/target-cxx-stdlib.cpp \
   'if (!commandLine.isGCH() && useStaticGCCRuntime()) {' \
   'if (useStaticGCCRuntime()) {'
 
+variant nostdlib-keeps-gcc-runtime driver/target/target-gcc.cpp \
+  '  if (!noDefaultLibs) {' '  if (true) {'
+
+variant nostdlib-keeps-libstdcxx driver/target/target-gcc.cpp \
+  '  if (!noStdlibCXX) {' '  if (true) {'
+
+variant nostdlibxx-ignored driver/target/target-gcc.cpp \
+  'noDefaultLibs || hasOptionForArch(commandLine.noStdlibCXX, arch);' \
+  'noDefaultLibs;'
+
+variant nostdlibxx-as-nostdlib driver/commandopts.cpp \
+  'if (!strcmp(name, "-nostdlib++"))' 'if (false)'
+
+variant xarch-nostdlib-all-archs driver/commandopts.cpp \
+  'addNoStandardLibs(opt.commandLine, entry->name, xarchArch);' \
+  'addNoStandardLibs(opt.commandLine, entry->name, Arch::UNKNOWN_ARCH);'
+
+variant gcc-libcxx-nostdlib-ignored driver/target/target-cxx-stdlib.cpp \
+  '!hasOptionForArch(commandLine.noDefaultLibs, triple.arch)) {' 'true) {'
+
+variant gcc-libcxx-nostdlibxx-ignored driver/target/target-cxx-stdlib.cpp \
+  'if (!hasOptionForArch(commandLine.noStdlibCXX, triple.arch))' 'if (true)'
+
 variant macports-pkgconfig-no-colon driver/target/target-macports.cpp \
   $'    if (!path.empty())\n      path += \':\';' \
   $'    if (!path.empty())\n      path += \' \';'

@@ -125,6 +125,16 @@ bool Target::isOptionForArch(const Arch optionArch, const Arch arch) const {
   return x86Pair && !hasArch(optionArch);
 }
 
+bool Target::hasOptionForArch(const std::vector<Arch> &optionArchs,
+                              const Arch arch) const {
+  for (const Arch optionArch : optionArchs) {
+    if (isOptionForArch(optionArch, arch))
+      return true;
+  }
+
+  return false;
+}
+
 std::vector<std::pair<size_t, size_t>> Target::getArchPairs() const {
   static const Arch Pairs[][2] = {
     {Arch::X86_64, Arch::X86_64H},

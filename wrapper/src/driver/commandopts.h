@@ -101,6 +101,13 @@ struct CommandLine {
   bool noStdincCXX = false;      // -nostdinc++
   bool noBuiltininc = false;     // -nobuiltininc
   bool resourceDirGiven = false; // -resource-dir
+  // Options for the libraries the compiler links itself, also after -Xarch_
+  // (Clang only). They are passed on, and the wrapper leaves out the
+  // libraries they turn off. Each entry is the architecture of one option;
+  // UNKNOWN_ARCH: all architectures.
+  std::vector<Arch> noDefaultLibs; // -nostdlib, -nodefaultlibs,
+                                   // --no-standard-libraries
+  std::vector<Arch> noStdlibCXX;   // -nostdlib++
 
   //
   // C++ standard library

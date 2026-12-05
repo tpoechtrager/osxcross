@@ -264,6 +264,21 @@ bool noStandardHeaders(const ParsedOption &opt) {
   return true;
 }
 
+// Records -nostdlib, -nodefaultlibs or -nostdlib++ for arch; UNKNOWN_ARCH
+// stands for all architectures.
+void addNoStandardLibs(CommandLine &commandLine, const char *name,
+                       const Arch arch) {
+  if (!strcmp(name, "-nostdlib++"))
+    commandLine.noStdlibCXX.push_back(arch);
+  else
+    commandLine.noDefaultLibs.push_back(arch);
+}
+
+bool noStandardLibs(const ParsedOption &opt) {
+  addNoStandardLibs(opt.commandLine, opt.name, Arch::UNKNOWN_ARCH);
+  return true;
+}
+
 bool noLinking(const ParsedOption &opt) {
   opt.commandLine.linking = false;
   return true;
@@ -362,7 +377,8 @@ extern Parser options;
 // looks <arg> up in the wrapper's table, but does not run its handler, which
 // would apply the option to all architectures. It stores the deployment
 // target of -mmacosx-version-min and -mtargetos= and, for Clang, the C++
-// library of -stdlib= for the architecture, and it checks an include path.
+// library of -stdlib= and -nostdlib and the like for the architecture, and
+// it checks an include path.
 // The parser does not pass the pair on, so xarch() adds every pair that it
 // accepts to userArgs, except a deployment target and a C++ library.
 bool xarch(const ParsedOption &opt) {
@@ -484,6 +500,14 @@ bool xarch(const ParsedOption &opt) {
     return true;
   }
 
+  // Clang leaves out its libraries for this architecture only.
+  if (fun == noStandardLibs) {
+    const Arch xarchArch = parseArch(opt.val);
+
+    if (xarchArch != Arch::UNKNOWN_ARCH)
+      addNoStandardLibs(opt.commandLine, entry->name, xarchArch);
+  }
+
   if (fun == checkIncludePath) {
     // A separate value, as in "-I /x", is not checked; Clang rejects it.
     if (const char *path = getJoinedValue(*entry, suffix))
@@ -560,6 +584,14 @@ Parser options = {{
   {"-nobuiltininc", noStandardHeaders, ValueMode::NONE, ParseMode::FORWARD},
   {"-resource-dir", noStandardHeaders,
    ValueMode::SEPARATE | ValueMode::EQUALS, ParseMode::FORWARD},
+
+  // Libraries that the compiler links itself, turned off by the user (see
+  // CommandLine::noDefaultLibs)
+  {"-nostdlib", noStandardLibs, ValueMode::NONE, ParseMode::FORWARD},
+  {"--no-standard-libraries", noStandardLibs, ValueMode::NONE,
+   ParseMode::FORWARD},
+  {"-nodefaultlibs", noStandardLibs, ValueMode::NONE, ParseMode::FORWARD},
+  {"-nostdlib++", noStandardLibs, ValueMode::NONE, ParseMode::FORWARD},
 
   // Options after which nothing is linked (see CommandLine::linking)
   {"-c", noLinking, ValueMode::NONE, ParseMode::FORWARD},

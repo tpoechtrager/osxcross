@@ -175,7 +175,10 @@ struct Target {
                            const std::string &versionDir) const;
   std::string getGCCLibstdcxxDir(Arch arch,
                                  const std::string &installTriple) const;
-  void addGCCRuntimeLibs(Arch arch, StringVector &dest);
+  // Adds the libraries of the installation for arch to dest, except those
+  // that -nostdlib, -nodefaultlibs and -nostdlib++ turn off.
+  void addGCCRuntimeLibs(const CommandLine &commandLine, Arch arch,
+                         StringVector &dest);
 
   // The GCC runtime is linked statically, unless the user asks for the shared
   // one.
@@ -199,6 +202,10 @@ struct Target {
   // applies to arch. UNKNOWN_ARCH stands for an option without -Xarch_,
   // which applies to all architectures.
   bool isOptionForArch(const Arch optionArch, const Arch arch) const;
+  // True if one of the options for optionArchs applies to arch (see
+  // isOptionForArch()).
+  bool hasOptionForArch(const std::vector<Arch> &optionArchs,
+                        const Arch arch) const;
   // The indexes in archs of x86_64 and x86_64h, and of arm64 and arm64e, for
   // each of these pairs that is built. Depending on its version, Clang
   // applies -Xarch_x86_64 to x86_64h as well and -Xarch_arm64 to arm64e, so

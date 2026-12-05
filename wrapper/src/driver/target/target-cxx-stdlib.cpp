@@ -308,11 +308,15 @@ bool Target::addLibCXXArgs(const CommandLine &commandLine,
 
   dest.push_back(noStdlibXX ? "-nostdlib++" : "-nodefaultlibs");
 
-  if (!commandLine.isGCH()) {
+  // As GCC does, -nostdlib and -nodefaultlibs of the user turn off all of
+  // the libraries below, -nostdlib++ only libc++.
+  if (!commandLine.isGCH() &&
+      !hasOptionForArch(commandLine.noDefaultLibs, triple.arch)) {
     if (!noStdlibXX)
       dest.push_back("-lc");
 
-    dest.push_back("-lc++");
+    if (!hasOptionForArch(commandLine.noStdlibCXX, triple.arch))
+      dest.push_back("-lc++");
 
     // Put back what -nodefaultlibs dropped, as GCC links it. Since GCC
     // 12, the helper of emulated TLS is in libemutls_w; before, it was in
@@ -437,7 +441,7 @@ void Target::addGCCLibstdCXXArgs(const CommandLine &commandLine, Arch arch,
 
   // Use libs from './build_gcc.sh' installation
   if (!commandLine.isGCH())
-    addGCCRuntimeLibs(arch, dest);
+    addGCCRuntimeLibs(commandLine, arch, dest);
 }
 
 } // namespace target
