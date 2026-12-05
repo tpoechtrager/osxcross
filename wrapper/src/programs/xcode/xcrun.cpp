@@ -29,7 +29,7 @@
 
 #include "tools/tools.h"
 #include "tools/process.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "programs/programs.h"
 #include "programs/argument-parser.h"
 #include "programs/xcode/sdk-option.h"

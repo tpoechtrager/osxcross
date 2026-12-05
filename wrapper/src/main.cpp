@@ -36,7 +36,7 @@
 #include "tools/response-file.h"
 #include "driver/commandopts.h"
 #include "driver/tool-name.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "programs/programs.h"
 
 using namespace tools;

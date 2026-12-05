@@ -35,7 +35,8 @@ More rules:
   and each file in `driver/`, has a namespace of its own, named after the
   file without hyphens: `tools/json.h` is `tools::json`,
   `tools/response-file.h` is `tools::responsefile`, `driver/tool-name.h`
-  is `driver::toolname`. The tables in
+  is `driver::toolname`. The files in `driver/target/` are all in
+  `driver::target`. The tables in
   `driver/upstream-compiler-option-tables/` are part of
   `driver::commandopts`.
 - **Members have no marker** (no `m_` prefix, no `_` suffix).

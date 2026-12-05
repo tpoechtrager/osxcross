@@ -31,7 +31,7 @@
 #include "tools/tools.h"
 #include "tools/response-file.h"
 #include "driver/commandopts.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "programs/programs.h"
 #include "driver/upstream-compiler-option-tables/options.h"
 

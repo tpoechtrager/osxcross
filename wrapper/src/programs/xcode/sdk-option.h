@@ -22,7 +22,7 @@
 #ifndef OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
 #define OSXCROSS_WRAPPER_PROGRAMS_XCODE_SDK_OPTION_H
 
-#include "driver/target.h"
+#include "driver/target/target.h"
 
 namespace program {
 namespace xcode {

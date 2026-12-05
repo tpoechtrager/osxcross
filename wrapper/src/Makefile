@@ -66,7 +66,7 @@ SRCS= \
  main.cpp \
  driver/commandopts.cpp \
  driver/tool-name.cpp \
- driver/target.cpp \
+ driver/target/target.cpp \
  driver/upstream-compiler-option-tables/options.cpp \
  tools/tools.cpp \
  tools/json.cpp \

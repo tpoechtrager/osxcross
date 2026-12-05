@@ -22,7 +22,7 @@
 // What the Target says about its compiler.
 
 #include "framework/test.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "tools/toolchain.h"
 
 using namespace tools::toolchain;

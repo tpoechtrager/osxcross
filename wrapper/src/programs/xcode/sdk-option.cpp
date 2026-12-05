@@ -25,7 +25,7 @@
 #include <string>
 #include <vector>
 
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "tools/sdk.h"
 #include "programs/xcode/sdk-option.h"
 

@@ -19,8 +19,8 @@
  *  51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.      *
  ***********************************************************************/
 
-#ifndef OSXCROSS_WRAPPER_DRIVER_TARGET_H
-#define OSXCROSS_WRAPPER_DRIVER_TARGET_H
+#ifndef OSXCROSS_WRAPPER_DRIVER_TARGET_TARGET_H
+#define OSXCROSS_WRAPPER_DRIVER_TARGET_TARGET_H
 
 #include <string>
 #include <vector>
@@ -269,4 +269,4 @@ struct Target {
 } // namespace target
 } // namespace driver
 
-#endif // OSXCROSS_WRAPPER_DRIVER_TARGET_H
+#endif // OSXCROSS_WRAPPER_DRIVER_TARGET_TARGET_H

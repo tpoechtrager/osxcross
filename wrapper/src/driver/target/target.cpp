@@ -33,7 +33,7 @@
 #include "tools/tools.h"
 #include "tools/process.h"
 #include "driver/commandopts.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 
 namespace driver {
 namespace target {

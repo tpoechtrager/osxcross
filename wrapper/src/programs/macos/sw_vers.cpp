@@ -27,7 +27,7 @@
 #include <sstream>
 
 #include "tools/tools.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "programs/programs.h"
 
 using namespace tools;

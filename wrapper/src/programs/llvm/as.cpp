@@ -30,7 +30,7 @@
 #include "tools/build-config.h"
 #include "tools/process.h"
 #include "tools/response-file.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 #include "programs/programs.h"
 #include "programs/xcode/sdk-option.h"
 

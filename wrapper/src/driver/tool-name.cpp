@@ -27,7 +27,7 @@
 #include "tools/tools.h"
 #include "driver/commandopts.h"
 #include "driver/tool-name.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 
 using namespace tools;
 using namespace driver::target;

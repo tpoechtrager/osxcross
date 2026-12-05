@@ -93,7 +93,7 @@ LIB_SRCS = \
   tools/build-config.cpp \
   tools/toolchain.cpp \
   tools/sdk.cpp \
-  driver/target.cpp \
+  driver/target/target.cpp \
   driver/tool-name.cpp \
   programs/argument-parser.cpp
 

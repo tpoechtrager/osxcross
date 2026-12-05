@@ -29,7 +29,7 @@
 #include "framework/files.h"
 #include "framework/test.h"
 #include "programs/argument-parser.h"
-#include "driver/target.h"
+#include "driver/target/target.h"
 
 using program::ArgumentParser;
 using Kind = ArgumentParser::Kind;

@@ -4,5 +4,5 @@
 *MacOSX*.*
 cpucount
 build/
-target/
+/target/
 wrapper/src/obj/
