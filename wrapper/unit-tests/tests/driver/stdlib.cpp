@@ -325,20 +325,71 @@ TEST("clang++-gstdc++ before Clang 16 uses the first of several "
                  "/aarch64-apple-darwin27.3/include/c++/16.1.0");
 }
 
-TEST("clang++-gstdc++ for i386 uses the x86_64 installation") {
-  // i386 is a multilib of the x86_64 GCC of build_gcc.sh.
+// GCC searches <triple>/i386 instead of <triple> for -m32, and the i386
+// libraries are in the i386 subdirectories of the libraries of x86_64.
+TEST("clang++-gstdc++ for i386 uses the i386 multilib") {
   Installation inst(Flavor::STABLE_SDK_10_13);
   inst.linkSDK("MacOSX10.13.sdk");
   inst.installGCCLibstdcxx();
-  const Run run = inst.run("o32-clang++-gstdc++",
-                           {"-isysroot", inst.sdkPath("MacOSX10.13.sdk"),
-                            "-c", "a.cpp"});
-  checkSucceeded(run);
-  CHECK_EQ(run.argAfter("-arch"), "i386");
-  const StringVector headers = run.allArgsAfter("-isystem");
-  REQUIRE(!headers.empty());
-  CHECK_EQ(headers[0], inst.binDir() +
-                           "/../x86_64-apple-darwin17/include/c++/16.1.0");
+  inst.installGCCLibstdcxxI386();
+  const std::string sdk = inst.sdkPath("MacOSX10.13.sdk");
+  const std::string base = inst.binDir() + "/../x86_64-apple-darwin17";
+  const std::string headers = base + "/include/c++/16.1.0";
+
+  const Run compile = inst.run("o32-clang++-gstdc++",
+                               {"-isysroot", sdk, "-c", "a.cpp"});
+  checkSucceeded(compile);
+  CHECK_EQ(compile.argAfter("-arch"), "i386");
+  StringVector dirs = compile.allArgsAfter("-isystem");
+  REQUIRE(dirs.size() >= 3);
+  dirs.resize(3);
+  CHECK_EQ(dirs, (StringVector{headers, headers + "/x86_64-apple-darwin17/i386",
+                               headers + "/backward"}));
+
+  const Run link = inst.run("o32-clang++-gstdc++",
+                            {"-isysroot", sdk, "a.o", "-o", "a.out"});
+  checkSucceeded(link);
+  CHECK(link.has(base + "/lib/i386/libstdc++.a"));
+  CHECK(link.has(base + "/lib/i386/libsupc++.a"));
+  CHECK(link.has(inst.binDir() +
+                 "/../lib/gcc/x86_64-apple-darwin17/16.1.0/i386/libgcc.a"));
+}
+
+TEST("clang++-gstdc++ for i386 needs the i386 multilib") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  inst.linkSDK("MacOSX10.13.sdk");
+  inst.installGCCLibstdcxx();
+  const std::string sdk = inst.sdkPath("MacOSX10.13.sdk");
+
+  checkFailed(inst.run("o32-clang++-gstdc++",
+                       {"-isysroot", sdk, "-c", "a.cpp"}),
+              "the libstdc++ of ./build_gcc.sh is not installed for 'i386'");
+
+  // Each of the three i386 directories is needed.
+  const char *const parts[] = {
+      "x86_64-apple-darwin17/include/c++/16.1.0/x86_64-apple-darwin17/i386",
+      "x86_64-apple-darwin17/lib/i386",
+      "lib/gcc/x86_64-apple-darwin17/16.1.0/i386"};
+
+  for (const char *missing : parts) {
+    ut::Context context(std::string("without ") + missing);
+    Installation partial(Flavor::STABLE_SDK_10_13);
+    partial.linkSDK("MacOSX10.13.sdk");
+    partial.installGCCLibstdcxx();
+    partial.installGCCLibstdcxxI386();
+    ut::removeAll(partial.binDir() + "/../" + missing);
+    checkFailed(partial.run("o32-clang++-gstdc++",
+                            {"-isysroot", sdk, "-c", "a.cpp"}),
+                "the libstdc++ of ./build_gcc.sh is not installed for "
+                "'i386'");
+  }
+
+  const Run x8664 = inst.run("o64-clang++-gstdc++",
+                             {"-isysroot", sdk, "-c", "a.cpp"});
+  checkSucceeded(x8664);
+  CHECK_EQ(x8664.allArgsAfter("-isystem")[1],
+           inst.binDir() + "/../x86_64-apple-darwin17/include/c++/16.1.0/"
+                           "x86_64-apple-darwin17");
 }
 
 TEST("-foc-use-gcc-libstdc++ is the same as the name") {

@@ -163,6 +163,9 @@ public:
   // Creates the directories of the libstdc++ that build_gcc.sh installs, for
   // clang++-gstdc++.
   void installGCCLibstdcxx(const std::string &version = "16.1.0");
+  // Adds the i386 multilib that build_gcc.sh installs next to the x86_64
+  // libstdc++ of the given version.
+  void installGCCLibstdcxxI386(const std::string &version = "16.1.0");
 
   // Selects the version of the fake Clang that the wrapper finds in PATH
   // (default 23.1.5).

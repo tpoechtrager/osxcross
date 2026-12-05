@@ -235,6 +235,16 @@ variant clang-no-gcc-libstdcxx-options driver/target/target-cxx-stdlib.cpp \
   '  // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.' \
   $'  if (!isCXXDriver())\n    return;\n  // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.'
 
+variant gcc-libstdcxx-i386-headers-of-x86_64 driver/target/target-cxx-stdlib.cpp \
+  '  if (arch == Arch::I386) {
+    // GCC searches' \
+  '  if (false) {
+    // GCC searches'
+
+variant gcc-libstdcxx-i386-multilib-not-checked driver/target/target-cxx-stdlib.cpp \
+  '    if (!dirExists(i386Dir) ||' \
+  '    if (false ||'
+
 variant clang-gets-emulated-tls driver/target/target-cxx-stdlib.cpp \
   $'  if (!isCXXDriver())\n    return;\n\n  // Match the TLS ABI' \
   '  // Match the TLS ABI'

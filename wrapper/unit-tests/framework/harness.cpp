@@ -464,6 +464,15 @@ void Installation::installGCCLibstdcxx(const std::string &version) {
   }
 }
 
+void Installation::installGCCLibstdcxxI386(const std::string &version) {
+  const std::string triple = "x86_64-apple-" + target();
+  REQUIRE(ut::makeDirs(rootDir + "/" + triple + "/include/c++/" + version +
+                       "/" + triple + "/i386"));
+  REQUIRE(ut::makeDirs(rootDir + "/" + triple + "/lib/i386"));
+  REQUIRE(ut::makeDirs(rootDir + "/lib/gcc/" + triple + "/" + version +
+                       "/i386"));
+}
+
 void Installation::useClang(const std::string &version) {
   clangVersion = version;
   clangDir.clear();

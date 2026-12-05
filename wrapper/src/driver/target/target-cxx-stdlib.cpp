@@ -385,9 +385,24 @@ bool Target::findGCCLibstdCXXHeaderDirs(Arch arch, StringVector &dirs) const {
   if (!findGCCInstallation(arch, installTriple, versionDir))
     return false;
 
-  // The i386 headers are those of the x86_64 installation.
   const std::string dir = getGCCInstallDir() + "/" + installTriple +
                           "/include/c++/" + versionDir;
+
+  if (arch == Arch::I386) {
+    // GCC searches <triple>/i386 instead of <triple> for -m32. It has its own
+    // bits/c++config.h and the other headers of the multilib. Without the
+    // multilib, there are no i386 libraries to link either.
+    const std::string i386Dir = dir + "/" + installTriple + "/i386";
+
+    if (!dirExists(i386Dir) ||
+        !dirExists(getGCCLibstdcxxDir(arch, installTriple)) ||
+        !dirExists(getGCCLibDir(arch, installTriple, versionDir)))
+      return false;
+
+    dirs = {dir, i386Dir, dir + "/backward"};
+    return true;
+  }
+
   dirs = {dir, dir + "/" + installTriple, dir + "/backward"};
   return true;
 }
