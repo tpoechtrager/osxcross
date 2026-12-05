@@ -103,7 +103,8 @@ OSXCross prints a warning for each extension. `OSXCROSS_NO_EXTENSION_WARNINGS=1`
 off.
 
 In a universal binary built with Clang 16 or later, each architecture can have its own C++ library,  
-see [Universal binaries](#universal-binaries).
+see [Universal binaries](#universal-binaries). With older Clang versions, all architectures need the  
+same one.
 
 ## LTO
 
@@ -159,36 +160,22 @@ Macs, so you ship one binary instead of one per architecture.
   arm64-apple-darwinXX-lipo -create test.x86_64 test.arm64 -output test
   ```
 
-With Clang, each architecture gets its own [deployment target](#deployment-target). It is the  
-deployment target you set or the default, but at least the first macOS version that runs the  
-architecture, such as 11.0 for arm64. With a default of 10.13, `-arch x86_64 -arch arm64` builds  
-x86_64 for macOS 10.13 and arm64 for macOS 11.0.
+With Clang, each architecture gets its own [deployment target](#deployment-target): the one you set  
+or the default, but at least the first macOS version that runs the architecture, such as 11.0 for  
+arm64.
 
-`-Xarch_<arch>` before `-mmacos-version-min=<version>` or `-mtargetos=macos<version>` sets the  
-deployment target of one architecture. This builds x86_64 for macOS 10.13 and arm64 for  
-macOS 13.0:
+`-Xarch_<arch>` before `-mmacos-version-min=`, `-mtargetos=` or, with Clang 16 and later,  
+`-stdlib=` sets the option for one architecture. arm64 and arm64e share these settings, and so do  
+x86_64 and x86_64h. If their deployment targets differ, both get the higher one. This builds x86_64  
+for macOS 10.13 with the libstdc++ of `build_gcc.sh`, and arm64 for macOS 13.0 with libc++:
 
 ```sh
 arm64-apple-darwinXX-clang++ -arch x86_64 -arch arm64 -mmacos-version-min=10.13 \
-  -Xarch_arm64 -mmacos-version-min=13.0 test.cpp -o test
+  -Xarch_arm64 -mmacos-version-min=13.0 -Xarch_x86_64 -stdlib=gcc-libstdc++ test.cpp -o test
 ```
 
-As with Clang, the last of these options that applies to an architecture wins, with or without  
-`-Xarch_`. `-mtargetos=` and `-mmacos-version-min=` are only an error together if both apply to  
-the same architecture.
-
-arm64 and arm64e get the same deployment target, the higher of the two, and so do x86_64 and  
-x86_64h. If only one of x86_64 and x86_64h is built, both `-Xarch_x86_64` and `-Xarch_x86_64h`  
-apply to it, as with Clang 23. `-Xarch_arm64` does not apply to arm64e alone.
-
-With Clang 16 and later, `-Xarch_<arch> -stdlib=<library>` sets the [C++ library](#c-library) of  
-one architecture, for example `-Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 -stdlib=libc++`.  
-arm64 and arm64e get the same library, and so do x86_64 and x86_64h. With older Clang versions,  
-different libraries for the architectures are an error.
-
-With GCC, which builds only one architecture, `-Xarch_<arch>` before `-mmacos-version-min=`,  
-`-mtargetos=` or `-stdlib=` (extension with GCC) applies if `<arch>` is the architecture of the  
-call and is unused otherwise.
+With GCC, which builds only one architecture, `-Xarch_<arch>` before these options (extension with  
+GCC) applies only if `<arch>` is the architecture being built.
 
 For CMake, see [Universal Binaries](cmake.md#universal-binaries).
 
