@@ -67,6 +67,13 @@ SRCS= \
  driver/commandopts.cpp \
  driver/tool-name.cpp \
  driver/target/target.cpp \
+ driver/target/target-compiler.cpp \
+ driver/target/target-clang.cpp \
+ driver/target/target-gcc.cpp \
+ driver/target/target-archs.cpp \
+ driver/target/target-sdk.cpp \
+ driver/target/target-cxx-stdlib.cpp \
+ driver/target/target-macports.cpp \
  driver/upstream-compiler-option-tables/options.cpp \
  tools/tools.cpp \
  tools/json.cpp \

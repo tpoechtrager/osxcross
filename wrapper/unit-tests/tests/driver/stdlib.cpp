@@ -485,6 +485,48 @@ TEST("-stdlib=libc++ wins over the name -gstdc++") {
 }
 
 //
+// Order of the header directories
+//
+
+// Clang searches the C++ headers before its own headers (clang -v lists
+// them in this order), so the wrapper passes them first.
+TEST("the C++ headers come before Clang's own headers") {
+  Installation inst;
+  inst.linkSDK("MacOSX10.13.sdk");
+  inst.installGCCLibstdcxx("16.1.0");
+  const std::string sdk = Installation::dataSDK("MacOSX10.13.sdk");
+  const std::string sdkHeaders = sdk + "/usr/include/c++/4.2.1";
+  const std::string gccHeaders =
+      inst.binDir() + "/../x86_64-apple-darwin27.3/include/c++/16.1.0";
+  const std::string clangHeaders =
+      Installation::fakeClangBin("23.1.5") + "/../lib/clang/23/include";
+
+  const struct {
+    const char *tool;
+    StringVector args;
+    StringVector cxxHeaders;
+  } cases[] = {
+    {"o64-clang++", {"-c", "a.cpp"},
+     {inst.sdkPath() + "/usr/include/c++/v1"}},
+    {"o64-clang++-stdc++",
+     {"-isysroot", sdk, "-mmacosx-version-min=10.9", "-c", "a.cpp"},
+     {sdkHeaders, sdkHeaders + "/backward"}},
+    {"o64-clang++-gstdc++", {"-c", "a.cpp"},
+     {gccHeaders, gccHeaders + "/x86_64-apple-darwin27.3",
+      gccHeaders + "/backward"}},
+  };
+
+  for (const auto &c : cases) {
+    ut::Context context(c.tool);
+    const Run run = inst.run(c.tool, c.args);
+    checkSucceeded(run);
+    StringVector expected = c.cxxHeaders;
+    expected.push_back(clangHeaders);
+    CHECK_EQ(run.allArgsAfter("-isystem"), expected);
+  }
+}
+
+//
 // Options of the user that turn off the C++ headers
 //
 
