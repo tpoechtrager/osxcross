@@ -405,7 +405,6 @@ TEST("C++ without libc++ options has no unused-arguments markers") {
   CHECK_EQ(run.proc.exitCode, 0);
   CHECK(!run.has("-Qunused-arguments"));
   CHECK(!run.has("--start-no-unused-arguments"));
-  CHECK(!inst.run(Clang, {"-c", "a.c"}).has("--start-no-unused-arguments"));
 }
 
 //
@@ -482,6 +481,87 @@ TEST("-stdlib=libc++ wins over the name -gstdc++") {
   checkSucceeded(run);
   CHECK(run.has("-stdlib=libc++"));
   CHECK(!run.has("-femulated-tls"));
+}
+
+//
+// clang and C++
+//
+
+namespace {
+
+// The arguments from the first "--start-no-unused-arguments" up to the next
+// "--end-no-unused-arguments"; empty if there is none.
+StringVector firstMaybeUnusedGroup(const Run &run) {
+  const int start = run.indexOf("--start-no-unused-arguments");
+
+  if (start < 0)
+    return StringVector();
+
+  StringVector group;
+
+  for (size_t i = start + 1;
+       i < run.args.size() && run.args[i] != "--end-no-unused-arguments"; ++i)
+    group.push_back(run.args[i]);
+
+  return group;
+}
+
+} // unnamed namespace
+
+// clang compiles a .cpp file as C++, with the C++ library of -stdlib=. The
+// wrapper passes the options of the library to clang like to clang++, as
+// unused for C. Without them, Clang adds the headers of its default library
+// after those of the wrapper.
+TEST("clang gets the options of libc++") {
+  Installation inst;
+  const Run run = inst.run(Clang, {"-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK_EQ(firstMaybeUnusedGroup(run),
+           StringVector({"-stdlib=libc++", "-nostdinc++"}));
+  CHECK_EQ(run.argAfter("-isystem"), inst.sdkPath() + "/usr/include/c++/v1");
+  CHECK(run.orderOf("-stdlib=libc++", "-isystem"));
+}
+
+TEST("clang gets -stdlib=libstdc++ for the libstdc++ of an SDK") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  const Run run = inst.run(inst.toolName("x86_64", "clang"),
+                           {"-stdlib=libstdc++", "-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK_EQ(firstMaybeUnusedGroup(run), StringVector({"-stdlib=libstdc++"}));
+  CHECK_EQ(run.argAfter("-isystem"),
+           inst.sdkPath() + "/usr/include/c++/4.2.1");
+}
+
+// Emulated TLS would change the thread-local variables of C code, and clang
+// links no C++ library, like Apple's clang.
+TEST("clang gets the headers of the libstdc++ of build_gcc.sh only") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const std::string base = inst.binDir() + "/../x86_64-apple-darwin27.3";
+
+  for (const bool linking : {false, true}) {
+    ut::Context context(linking ? "linking" : "compiling");
+    const Run run = inst.run(
+        Clang, linking ? StringVector{"-stdlib=gcc-libstdc++", "a.o"}
+                       : StringVector{"-stdlib=gcc-libstdc++", "-c", "a.cpp"});
+    checkSucceeded(run);
+    CHECK(run.has("-stdlib=libstdc++"));
+    CHECK(run.has("-nostdinc++"));
+    CHECK_EQ(run.argAfter("-isystem"), base + "/include/c++/16.1.0");
+    CHECK(!run.has("-femulated-tls"));
+    CHECK(!run.has("-nodefaultlibs"));
+    CHECK(!run.has(base + "/lib/libstdc++.a"));
+  }
+}
+
+TEST("clang before 14 gets -Qunused-arguments for the C++ options") {
+  Installation inst;
+  inst.useClang("13.0.1");
+  const Run run = inst.run(Clang, {"-c", "a.c"});
+  checkSucceeded(run);
+  CHECK(run.has("-stdlib=libc++"));
+  CHECK_EQ(run.count("-Qunused-arguments"), 1);
+  CHECK(!run.has("--start-no-unused-arguments"));
 }
 
 //
@@ -734,8 +814,8 @@ TEST("libstdc++ is the default of a build with deployment target 10.6") {
   CHECK_EQ(libcxx.diagnostics, "");
 }
 
-// The check for the deployment target applies to C as well, although
-// Clang uses no C++ library there.
+// clang compiles C++ as well, so the check for the deployment target applies
+// to it, even for a C compile.
 TEST("-stdlib=libc++ with a C compile and deployment target 10.6") {
   Installation inst(Flavor::STABLE_SDK_10_13);
   const std::string clang = inst.toolName("x86_64", "clang");
@@ -745,7 +825,7 @@ TEST("-stdlib=libc++ with a C compile and deployment target 10.6") {
 
   const Run run = inst.run(clang, {"-stdlib=libc++", "-c", "a.c"});
   checkSucceeded(run);
-  CHECK(!run.hasPrefix("-stdlib="));
+  CHECK(run.has("-stdlib=libc++"));
 }
 
 TEST("GCC takes the libstdc++ extensions like its own") {

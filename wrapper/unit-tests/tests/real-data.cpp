@@ -413,6 +413,20 @@ TEST("the real Clang accepts the command line of the wrapper") {
                       "-mmacosx-version-min=13.0", "-Werror", "-c", "a.c"},
                      {"\"-triple\" \"x86_64-apple-macosx12.0.0\"",
                       "\"-triple\" \"arm64-apple-macosx13.0.0\""});
+  // clang compiles C++ with the C++ library of the wrapper; without its
+  // options, Clang would add the headers of its default library as well.
+  checkWithRealClang(Flavor::LLVM_SDK_27_3, dir,
+                     "x86_64-apple-darwin27.3-clang",
+                     {"-Werror", "-c", "a.cpp"},
+                     {"\"-nostdinc++\"", "\"-stdlib=libc++\""});
+  checkWithRealClang(Flavor::LLVM_SDK_27_3, dir,
+                     "x86_64-apple-darwin27.3-clang",
+                     {"-Werror", "-c", "a.c"},
+                     {"\"-triple\" \"x86_64-apple-macosx12.0.0\""});
+  checkWithRealClang(Flavor::STABLE_SDK_10_13, dir,
+                     "x86_64-apple-darwin17-clang",
+                     {"-stdlib=libstdc++", "-c", "a.cpp"},
+                     {"\"-stdlib=libstdc++\""});
   // #443
   checkWithRealClang(Flavor::LLVM_SDK_27_3, dir,
                      "arm64-apple-darwin27.3-clang",

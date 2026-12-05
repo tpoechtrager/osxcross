@@ -223,6 +223,22 @@ variant cxx-headers-after-intrinsics driver/target/target.cpp \
   $'      addWrapperArgs(\n          {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});' \
   'wrapperArgs.insert(wrapperArgs.end() - (cxxHeaderPath.empty() ? 0 : 2 + 2 * cxxHeaderSubDirs.size()), {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});'
 
+variant clang-no-libcxx-options driver/target/target-cxx-stdlib.cpp \
+  'addMaybeUnusedWrapperArgs({"-stdlib=libc++", "-nostdinc++"});' \
+  '(void)0;'
+
+variant clang-no-sdk-libstdcxx-option driver/target/target-cxx-stdlib.cpp \
+  $'  else\n    addMaybeUnusedWrapperArg("-stdlib=libstdc++");' \
+  ''
+
+variant clang-no-gcc-libstdcxx-options driver/target/target-cxx-stdlib.cpp \
+  '  // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.' \
+  $'  if (!isCXXDriver())\n    return;\n  // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++.'
+
+variant clang-gets-emulated-tls driver/target/target-cxx-stdlib.cpp \
+  $'  if (!isCXXDriver())\n    return;\n\n  // Match the TLS ABI' \
+  '  // Match the TLS ABI'
+
 variant compiler-path-not-set main.cpp \
   '  prependEnvVariable("COMPILER_PATH", target.execDir);' \
   '  (void)target.execDir;'

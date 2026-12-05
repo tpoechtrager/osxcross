@@ -191,7 +191,8 @@ TEST("the whole command line of eight common calls") {
     CHECK_EQ(run.argv0, "clang");
     CHECK_EQ(run.args,
              StringVector({"-target", "x86_64-apple-darwin27.3", "-isysroot",
-                           inst.sdkPath(), "-isystem",
+                           inst.sdkPath(), start, "-stdlib=libc++",
+                           "-nostdinc++", end, "-isystem",
                            inst.sdkPath() + "/usr/include/c++/v1", "-isystem",
                            clangHeaders, "-mmacosx-version-min=12.0.0",
                            "-arch", "x86_64", "-Wno-liblto", "-c", "a.c"}));
@@ -301,7 +302,8 @@ TEST("the whole command line of eight common calls") {
     checkSucceeded(run);
     CHECK_EQ(run.args,
              StringVector({"-target", "x86_64-apple-darwin27.3", "-isysroot",
-                           inst.sdkPath(), "-isystem",
+                           inst.sdkPath(), start, "-stdlib=libc++",
+                           "-nostdinc++", end, "-isystem",
                            inst.sdkPath() + "/usr/include/c++/v1", "-isystem",
                            clangHeaders, "-mmacosx-version-min=12.0.0",
                            "-arch", "x86_64", start, "-fuse-ld=lld", end,

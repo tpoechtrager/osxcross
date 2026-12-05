@@ -75,5 +75,6 @@ ENABLE_FORTRAN=1 ./build_gcc_with_arm64_support.sh
 Set `OSXCROSS_GCC_NO_STATIC_RUNTIME=1` to link the GCC runtime libraries dynamically.  
 See [C++ library](../using/toolchain.md#c-library) for selecting libc++ or libstdc++.
 
-When Clang uses the libstdc++ built by GCC, the wrapper adds `-femulated-tls` to match that  
-library's TLS ABI. Use `-fno-emulated-tls` to override it.
+When `clang++` uses the libstdc++ built by GCC, the wrapper adds `-femulated-tls` to match that  
+library's TLS ABI. Use `-fno-emulated-tls` to override it. `clang` does not get it, because it would  
+change the thread-local variables of C code. Add it for C++ files that `clang` compiles.

@@ -61,7 +61,6 @@ TEST("cc and c++ select the default Clang driver") {
   const Run cc = inst.run("x86_64-apple-" OSXCROSS_TARGET "-cc", {"-c", "a.c"});
   checkSucceeded(cc);
   CHECK_EQ(cc.argv0, "clang");
-  CHECK(!cc.hasPrefix("-stdlib="));
 
   const Run cxx =
       inst.run("x86_64-apple-" OSXCROSS_TARGET "-c++", {"-c", "a.cpp"});

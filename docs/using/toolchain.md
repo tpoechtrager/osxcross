@@ -83,7 +83,8 @@ OSXCross works with three C++ libraries:
   Clang can use it as well. See below.
 
 **Clang** without `-stdlib=` uses libc++ if the deployment target is 10.9 or later, or if the SDK is  
-10.14 or later. Otherwise it uses the libstdc++ of the SDK.
+10.14 or later. Otherwise it uses the libstdc++ of the SDK. `clang` compiles C++ files with the same  
+library as `clang++`, but like Apple's `clang` it links no C++ library.
 
 **GCC** uses its builtin libstdc++ by default. As an extension of OSXCross, you can make it use  
 libc++ with `-stdlib=libc++` or `g++-libc++`.

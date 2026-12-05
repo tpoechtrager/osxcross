@@ -161,16 +161,22 @@ void Target::setLibCXXHeaderPath() {
 }
 
 bool Target::addLibCXXArgs(const CommandLine &commandLine) {
-  if (!isCXXDriver())
-    return true;
-
   if (isClang()) {
-    addWrapperArg("-stdlib=libc++");
     // The C++ headers are added with -isystem. -nostdinc++ is unused when
-    // linking.
-    addMaybeUnusedWrapperArg("-nostdinc++");
+    // linking. clang compiles C++ as well; it needs both options for that
+    // and does not use them for C.
+    if (isCXXDriver()) {
+      addWrapperArg("-stdlib=libc++");
+      addMaybeUnusedWrapperArg("-nostdinc++");
+    } else {
+      addMaybeUnusedWrapperArgs({"-stdlib=libc++", "-nostdinc++"});
+    }
+
     return true;
   }
+
+  if (!isCXXDriver())
+    return true;
 
   addWrapperArg("-nostdinc++");
 
@@ -237,8 +243,11 @@ void Target::setSDKLibstdCXXHeaderPath() {
 }
 
 void Target::addSDKLibstdCXXArgs() {
+  // clang does not use -stdlib= for C.
   if (isCXXDriver())
     addWrapperArg("-stdlib=libstdc++");
+  else
+    addMaybeUnusedWrapperArg("-stdlib=libstdc++");
 }
 
 //
@@ -276,15 +285,19 @@ void Target::addGCCLibstdCXXArgs(const CommandLine &commandLine) {
     return;
   }
 
-  if (!isCXXDriver())
-    return;
-
   // Clang knows the libstdc++ of ./build_gcc.sh as libstdc++. Its libraries
   // are linked by name, so Clang does not use -stdlib= for the link.
   addMaybeUnusedWrapperArg("-stdlib=libstdc++");
   // The C++ headers are added with -isystem. -nostdinc++ is unused when
   // linking.
   addMaybeUnusedWrapperArg("-nostdinc++");
+
+  // clang compiles C++ with these headers as well, but it mostly compiles C,
+  // whose thread-local variables would change their ABI with
+  // -femulated-tls. Like Apple's clang, it links no C++ library.
+  if (!isCXXDriver())
+    return;
+
   // Match the TLS ABI of the libstdc++ built by build_gcc.sh. User arguments
   // follow wrapperArgs, so -fno-emulated-tls can override this.
   addWrapperArg("-femulated-tls");

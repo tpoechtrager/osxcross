@@ -209,12 +209,14 @@ TEST("MacPorts directories are marked and come last") {
   const Run run = inst.run(Clang, {"-c", "a.c", "-DX"}, {"OSXCROSS_MP_INC=1"});
   checkSucceeded(run);
   checkMarkersOnly(run);
-  CHECK_EQ(run.count(Start), 1);
-  CHECK(run.orderOf("-DX", Start));
-  CHECK(run.orderOf("a.c", Start));
+  // The first pair holds the options of the C++ library.
+  CHECK_EQ(run.count(Start), 2);
+  CHECK_EQ(groupOf(run, "-stdlib=libc++"), 1);
   const std::string macports = inst.binDir() + "/../macports/pkgs/opt/local";
   const int group = groupOf(run, macports + "/include");
-  CHECK(group != 0);
+  CHECK_EQ(group, 2);
+  CHECK(run.orderOf("-DX", macports + "/include"));
+  CHECK(run.orderOf("a.c", macports + "/include"));
   CHECK_EQ(groupOf(run, macports + "/lib"), group);
   CHECK_EQ(groupOf(run, macports + "/Library/Frameworks"), group);
   CHECK_EQ(run.argAfter("-L"), macports + "/lib");
