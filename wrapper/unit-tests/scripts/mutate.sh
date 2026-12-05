@@ -216,19 +216,19 @@ variant libcxx-no-dt-raise driver/target/target.cpp \
   ''
 
 variant unknown-compiler-gets-cxx-headers driver/target/target.cpp \
-  $'  if (isClang() || isGCC()) {\n    if (!resolveCXXStdlib(lowestTarget))' \
-  $'  if (true) {\n    if (!resolveCXXStdlib(lowestTarget))'
+  $'  if (isClang() || isGCC()) {\n    if (!resolveCXXStdlibs())' \
+  $'  if (true) {\n    if (!resolveCXXStdlibs())'
 
 variant cxx-headers-after-intrinsics driver/target/target.cpp \
   $'      addWrapperArgs(\n          {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});' \
-  'wrapperArgs.insert(wrapperArgs.end() - (cxxHeaderPath.empty() ? 0 : 2 + 2 * cxxHeaderSubDirs.size()), {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});'
+  'wrapperArgs.insert(wrapperArgs.end() - (cxxHeaderDirs.empty() ? 0 : 2 * cxxHeaderDirs[0].size()), {"-isystem", findClangIntrinsicHeaders(clangResourceDir)});'
 
 variant clang-no-libcxx-options driver/target/target-cxx-stdlib.cpp \
-  'addMaybeUnusedWrapperArgs({"-stdlib=libc++", "-nostdinc++"});' \
+  'addMaybeUnusedArgs(dest, {"-stdlib=libc++", "-nostdinc++"});' \
   '(void)0;'
 
 variant clang-no-sdk-libstdcxx-option driver/target/target-cxx-stdlib.cpp \
-  $'  else\n    addMaybeUnusedWrapperArg("-stdlib=libstdc++");' \
+  $'  else\n    addMaybeUnusedArgs(dest, {"-stdlib=libstdc++"});' \
   ''
 
 variant clang-no-gcc-libstdcxx-options driver/target/target-cxx-stdlib.cpp \
@@ -285,7 +285,8 @@ variant xarch-gcc-version-min-passed-on driver/commandopts.cpp \
   'opt.target.isGCC() && (fun == versionMin || fun == targetOS);' 'false;'
 
 variant xarch-version-min-forwarded driver/commandopts.cpp \
-  'if (fun == versionMin || fun == targetOS) {' 'if (false) {'
+  'if (fun == versionMin || fun == targetOS || clangCXXStdlib) {' \
+  'if (clangCXXStdlib) {'
 
 variant xarch-version-min-no-alias driver/commandopts.cpp \
   'const Arch xarchArch = parseArch(opt.val);' \
@@ -313,7 +314,7 @@ variant arch-dt-family-warning-dropped driver/target/target-archs.cpp \
   ''
 
 variant arch-dt-families-differ driver/target/target-archs.cpp \
-  '        first->deploymentTarget == second->deploymentTarget)' '        true)'
+  'if (first->deploymentTarget == second->deploymentTarget)' 'if (true)'
 
 variant arch-dt-unused-not-reported driver/target/target-archs.cpp \
   '    if (!used) {' '    if (false) {'
@@ -336,7 +337,7 @@ variant arch-dt-mtargetos-with-triple driver/target/target-archs.cpp \
   'if (false) {'
 
 variant arch-dt-options-of-all-archs driver/target/target-archs.cpp \
-  $'      if (!appliesTo(option.arch, archTarget.arch))\n        continue;\n' \
+  $'      if (!isOptionForArch(option.arch, archTarget.arch))\n        continue;\n' \
   ''
 
 variant xarch-mtargetos-as-version-min driver/commandopts.cpp \
@@ -362,8 +363,66 @@ variant arch-dt-always-xarch driver/target/target.cpp \
 variant arch-dt-outdated-warning-repeated driver/target/target.cpp \
   'if (!outdatedClangWarned)' 'if (true)'
 
-variant gcc-libstdcxx-all-archs-passed driver/target/target.cpp \
-  '    archs.resize(1);' ''
+variant gcc-libstdcxx-all-archs-passed driver/target/target-cxx-stdlib.cpp \
+  '  archs.resize(1);' ''
+
+# A C++ library for each architecture (Clang 16 and later).
+
+variant xarch-stdlib-for-all-archs driver/commandopts.cpp \
+  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {xarchArch, xarchCXXStdlib});' \
+  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {Arch::UNKNOWN_ARCH, xarchCXXStdlib});'
+
+variant xarch-stdlib-unused-not-reported driver/target/target-cxx-stdlib.cpp \
+  '    if (!used)' '    if (false)'
+
+variant xarch-stdlib-first-wins driver/target/target-cxx-stdlib.cpp \
+  '      if (isOptionForArch(options[i].arch, archs[j].arch)) {' \
+  '      if (isOptionForArch(options[i].arch, archs[j].arch) && setBy[j] < 0) {'
+
+variant xarch-stdlib-pairs-differ driver/target/target-cxx-stdlib.cpp \
+  '    if (cxxStdlibs[first] == cxxStdlibs[second])' '    if (true)'
+
+variant xarch-stdlib-pair-first-wins driver/target/target-cxx-stdlib.cpp \
+  'cxxStdlibs[setBy[first] > setBy[second] ? first : second];' \
+  'cxxStdlibs[first];'
+
+variant xarch-stdlib-clang-15 driver/target/target-cxx-stdlib.cpp \
+  'return isClang() && clangVersion >= ClangVersion(16, 0);' \
+  'return isClang() && clangVersion >= ClangVersion(15, 0);'
+
+variant xarch-stdlib-old-clang-no-error driver/target/target-cxx-stdlib.cpp \
+  '  if (hasCXXStdlibForEachArch() ||' '  if (true ||'
+
+variant xarch-stdlib-libcxx-checks-lowest driver/target/target-cxx-stdlib.cpp \
+  'if (archs[i].deploymentTarget < OSVersion(10, 7)) {' \
+  'if (archs[0].deploymentTarget < OSVersion(10, 7)) {'
+
+variant xarch-stdlib-missing-gcc-stops driver/target/target-cxx-stdlib.cpp \
+  '        found = false;' '        return false;'
+
+variant xarch-stdlib-always-xarch driver/target/target.cpp \
+  $'  if (std::equal(argsOfArchs.begin() + 1, argsOfArchs.end(),\n                 argsOfArchs.begin())) {' \
+  '  if (false) {'
+
+variant xarch-stdlib-not-marked driver/target/target.cpp \
+  '  addMaybeUnusedWrapperArgs(xarchArgs);' '  addWrapperArgs(xarchArgs);'
+
+variant xarch-stdlib-separate-values driver/target/target.cpp \
+  '        xarchArg = arg + args[++j];' '        xarchArg = arg;'
+
+variant xarch-stdlib-plain-l driver/target/target.cpp \
+  '        xarchArg = "-Wl,-l" + args[++j];' '        xarchArg = "-l" + args[++j];'
+
+variant xarch-stdlib-plain-files driver/target/target.cpp \
+  '        xarchArg = "-Wl," + arg;' '        xarchArg = arg;'
+
+variant xarch-stdlib-gcc-first-arch driver/target/target-cxx-stdlib.cpp \
+  $'    addGCCLibstdCXXArgs(commandLine, arch, dest);\n    return true;\n  case CXXStdlib::UNSET:' \
+  $'    addGCCLibstdCXXArgs(commandLine, archs[0].arch, dest);\n    return true;\n  case CXXStdlib::UNSET:'
+
+variant xarch-stdlib-raise-only-common driver/target/target.cpp \
+  'if (std::count(cxxStdlibs.begin(), cxxStdlibs.end(), CXXStdlib::LIBCXX)) {' \
+  'if (cxxStdlibs[0] == CXXStdlib::LIBCXX) {'
 
 variant i386-max-sdk-10.14 tools/sdk.h \
   'return OSVersion(10, 13);' 'return OSVersion(10, 14);'

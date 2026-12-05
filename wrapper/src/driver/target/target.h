@@ -22,7 +22,9 @@
 #ifndef OSXCROSS_WRAPPER_DRIVER_TARGET_TARGET_H
 #define OSXCROSS_WRAPPER_DRIVER_TARGET_TARGET_H
 
+#include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "tools/tools.h"
@@ -78,6 +80,10 @@ struct Target {
   // values are passed with -Xarch_<arch>, so that each one applies only to
   // its architecture.
   void addWrapperArgForEachArch(const StringVector &args);
+  // Adds the arguments argsOfArchs[i] for each architecture archs[i]. If
+  // they are the same for all architectures, they are added once, as they
+  // are. Otherwise each argument goes after -Xarch_<arch>, see target.cpp.
+  void addWrapperArgsForEachArch(const std::vector<StringVector> &argsOfArchs);
 
   // Add options that the compiler may not use (for example -nostdinc++ when
   // only linking) without a warning about them, see target.cpp. The options
@@ -165,21 +171,15 @@ struct Target {
   std::string getGCCInstallDir() const;
   bool findGCCInstallation(Arch arch, std::string &installTriple,
                            std::string &versionDir) const;
-  std::string getGCCLibDir(Arch arch) const;
-  std::string getGCCLibstdcxxDir(Arch arch) const;
-  void addGCCRuntimeLibs(Arch arch);
+  std::string getGCCLibDir(Arch arch, const std::string &installTriple,
+                           const std::string &versionDir) const;
+  std::string getGCCLibstdcxxDir(Arch arch,
+                                 const std::string &installTriple) const;
+  void addGCCRuntimeLibs(Arch arch, StringVector &dest);
 
   // The GCC runtime is linked statically, unless the user asks for the shared
   // one.
   static bool useStaticGCCRuntime();
-
-  // Name of the version directory of the GCC installed by ./build_gcc.sh, such
-  // as "16.2.1", or "16" if GCC was configured with
-  // --with-gcc-major-version-only.
-  std::string gccVersionDir;
-  // Of the GCC installed by ./build_gcc.sh, as in its directory names:
-  // aarch64-apple-darwin24.4 for arm64 (see findGCCInstallation())
-  std::string gccTriple;
 
   //
   // target-archs.cpp: the architectures and their deployment targets
@@ -195,6 +195,16 @@ struct Target {
   // architectures that build.sh set for the compiler.
   bool checkArchsAreSupported();
   bool hasArch(const Arch arch) const;
+  // True if an option for optionArch, given after -Xarch_<optionArch>,
+  // applies to arch. UNKNOWN_ARCH stands for an option without -Xarch_,
+  // which applies to all architectures.
+  bool isOptionForArch(const Arch optionArch, const Arch arch) const;
+  // The indexes in archs of x86_64 and x86_64h, and of arm64 and arm64e, for
+  // each of these pairs that is built. Depending on its version, Clang
+  // applies -Xarch_x86_64 to x86_64h as well and -Xarch_arm64 to arm64e, so
+  // the architectures of a pair get the same deployment target and C++
+  // library.
+  std::vector<std::pair<size_t, size_t>> getArchPairs() const;
 
   // The deployment target of the architectures that no -mmacosx-version-min
   // or -mtargetos= applies to: the version of a macos<version> or
@@ -312,50 +322,75 @@ struct Target {
 
   // Choice of the library
 
-  // Sets cxxStdlib for Clang and GCC: -stdlib= or the tool name, else the
-  // default of the compiler and the SDK. lowestTarget is the lowest
-  // deployment target of archs, as the library must work on every
-  // architecture. Prints an error and returns false if the SDK or the
-  // deployment target does not support the library.
-  bool resolveCXXStdlib(const OSVersion &lowestTarget);
+  // Sets cxxStdlibs from the options of the user: for each of archs, the
+  // last -stdlib= or -foc-use-gcc-libstdc++ that applies to it, with Clang
+  // also -Xarch_<arch> -stdlib=, else the library of the tool name. UNSET
+  // leaves the choice to resolveCXXStdlibs(). x86_64 and x86_64h get the
+  // same library, and so do arm64 and arm64e: the one given last for either
+  // of them, with a warning if they differ. Warns about -Xarch_<arch>
+  // -stdlib= for an architecture that is not built.
+  void setCXXStdlibsFromOptions(const CommandLine &commandLine);
+  // True if the architectures can have different C++ libraries: Clang 16
+  // and later take -stdlib= and the options for the headers and libraries
+  // after -Xarch_. Older versions take the library of all architectures
+  // from the arguments without -Xarch_ (measured with Clang 3.4 to 15.0.7).
+  bool hasCXXStdlibForEachArch() const;
+  // Sets the libraries of cxxStdlibs that are UNSET to the default of the
+  // compiler and the SDK. Prints an error and returns false if the SDK or
+  // the deployment target of an architecture does not support its library,
+  // or if the libraries differ and hasCXXStdlibForEachArch() is false.
+  bool resolveCXXStdlibs();
+  // The default is the same for all architectures, so it must work with the
+  // lowest deployment target.
   bool isLibCXXDefault() const;
-  // Sets cxxHeaderPath and cxxHeaderSubDirs. Prints an error and returns
-  // false if the headers are missing.
-  bool setCXXHeaderPath(const CommandLine &commandLine);
-  // Adds the options and libraries of the C++ library. Prints an error and
-  // returns false if GCC needs its installation for libc++ and there is
-  // none.
+  // Sets cxxHeaderDirs. Prints an error and returns false if the headers of
+  // an architecture are missing.
+  bool setCXXHeaderDirs(const CommandLine &commandLine);
+  // Adds the options and libraries of the C++ library, once or, if they
+  // differ, for each architecture (see addWrapperArgsForEachArch()). Prints
+  // an error and returns false if GCC needs its installation for libc++
+  // and there is none.
   bool addCXXStdlibArgs(const CommandLine &commandLine);
-  // Adds -isystem for cxxHeaderPath and each of cxxHeaderSubDirs.
+  // Adds the options and libraries of the C++ library of archs[index] to
+  // dest.
+  bool addCXXStdlibArgs(const CommandLine &commandLine, size_t index,
+                        StringVector &dest);
+  // Adds -isystem for each of cxxHeaderDirs, once or, if they differ, for
+  // each architecture.
   void addCXXHeaderArgs();
 
   // libc++
 
   bool hasLibCXX() const;
-  void setLibCXXHeaderPath();
-  bool addLibCXXArgs(const CommandLine &commandLine);
+  StringVector getLibCXXHeaderDirs() const;
+  bool addLibCXXArgs(const CommandLine &commandLine, StringVector &dest);
 
   // libstdc++ of the SDK
 
   // SDK 10.14 dropped libstdc++.
   bool hasSDKLibstdCXX() const;
-  void setSDKLibstdCXXHeaderPath();
-  void addSDKLibstdCXXArgs();
+  StringVector getSDKLibstdCXXHeaderDirs() const;
+  void addSDKLibstdCXXArgs(StringVector &dest);
 
   // libstdc++ of ./build_gcc.sh (the libstdc++ of GCC itself, too)
 
-  bool hasGCCLibstdCXX(Arch arch) const;
-  bool setGCCLibstdCXXHeaderPath();
-  void addGCCLibstdCXXArgs(const CommandLine &commandLine);
+  // The libstdc++ of ./build_gcc.sh needs other arguments for each
+  // architecture, which Clang before 16 cannot take. If all architectures
+  // use it with such a Clang, keeps only the first one, with a warning.
+  void limitArchsForGCCLibstdCXX();
+  // Sets dirs to the headers of the installation for arch. Returns false if
+  // there is none.
+  bool findGCCLibstdCXXHeaderDirs(Arch arch, StringVector &dirs) const;
+  void addGCCLibstdCXXArgs(const CommandLine &commandLine, Arch arch,
+                           StringVector &dest);
 
-  CXXStdlib cxxStdlib; // -stdlib= or the tool name, else the default of
-                       // the compiler and the SDK
-  // The C++ headers: -isystem <cxxHeaderPath> and, for each entry of
-  // cxxHeaderSubDirs, -isystem <cxxHeaderPath>/<subdir>. Empty if the
-  // compiler finds them itself (GCC with libstdc++) or adds none
-  // (-nostdinc++ and the like).
-  std::string cxxHeaderPath;
-  StringVector cxxHeaderSubDirs;
+  // The C++ library of each of archs, in the same order (see
+  // setCXXStdlibsFromOptions() and resolveCXXStdlibs()).
+  std::vector<CXXStdlib> cxxStdlibs;
+  // The C++ header directories of each of archs, for -isystem, in this
+  // order. Empty if the compiler finds them itself (GCC with libstdc++) or
+  // adds none (-nostdinc++ and the like).
+  std::vector<StringVector> cxxHeaderDirs;
 
   //
   // target-macports.cpp: the packages that osxcross-macports installs

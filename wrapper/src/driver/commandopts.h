@@ -61,6 +61,13 @@ struct CommandLine {
                           // nullptr: -mmacosx-version-min=
   };
 
+  // A -stdlib= or -foc-use-gcc-libstdc++ for all architectures or, after
+  // -Xarch_<arch> (Clang only), a -stdlib= for one.
+  struct CXXStdlibOption {
+    Arch arch; // UNKNOWN_ARCH: all architectures
+    CXXStdlib cxxStdlib;
+  };
+
   //
   // Target
   //
@@ -98,10 +105,14 @@ struct CommandLine {
   //
   // C++ standard library
   //
-  // -stdlib= or -foc-use-gcc-libstdc++. toolname::read() sets it from the
-  // tool name before the options are parsed, so that these override it.
-  // UNSET: the default decides.
+  // -stdlib= or -foc-use-gcc-libstdc++ without -Xarch_. toolname::read()
+  // sets it from the tool name before the options are parsed, so that these
+  // override it. UNSET: the default decides.
   CXXStdlib cxxStdlib = CXXStdlib::UNSET;
+  // -stdlib= and -foc-use-gcc-libstdc++, also -stdlib= after -Xarch_. They
+  // are kept in the given order, because for each architecture the last one
+  // that applies counts. Without one, cxxStdlib counts.
+  std::vector<CXXStdlibOption> cxxStdlibOptions;
 
   //
   // Arguments

@@ -178,15 +178,15 @@ void checkXarchRefused(const Run &run, const std::string &option,
 
 } // unnamed namespace
 
-// The wrapper applies the SDK, the C++ library and the headers to all
-// architectures, so these options cannot be given for one of them.
+// The wrapper applies the SDK, the headers and, with
+// -foc-use-gcc-libstdc++, the C++ library to all architectures, so these
+// options cannot be given for one of them. -stdlib= is read for one
+// architecture (see stdlib.cpp).
 TEST("Xarch options of the wrapper are refused") {
   const struct {
     const char *option;
     const char *named; // in the note
   } refused[] = {
-    {"-stdlib=libc++", "-stdlib"},
-    {"--stdlib=libc++", "--stdlib"},
     {"-isysroot", "-isysroot"},
     {"-isysroot/sdk", "-isysroot"},
     {"--sysroot=/sdk", "--sysroot"},
@@ -337,6 +337,8 @@ TEST("Xarch with GCC") {
 
   checkFailed(inst.run(Gcc, {"-Xarch_x86_64", "-nostdinc", "-c", "a.c"}),
               "osxcross applies '-nostdinc' to all architectures");
+  checkFailed(inst.run(Gcc, {"-Xarch_x86_64", "-stdlib=libc++", "-c", "a.c"}),
+              "osxcross applies '-stdlib' to all architectures");
 }
 
 //
@@ -544,10 +546,11 @@ TEST("Xarch -mtargetos= is read for its architecture") {
            "'-Xarch_arm64 -mtargetos=macos13'\n");
 }
 
-// The options for the architecture that clang++-gstdc++ leaves out do not
-// conflict either.
+// The options for the architecture that clang++-gstdc++ leaves out with
+// Clang before 16 do not conflict either.
 TEST("Xarch deployment targets of the architecture of clang++-gstdc++") {
   Installation inst;
+  inst.useClang("14.0.6");
   inst.installGCCLibstdcxx();
   const Run run = inst.run("o64-clang++-gstdc++",
                            {"-arch", "x86_64", "-arch", "arm64",

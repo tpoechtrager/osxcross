@@ -303,16 +303,20 @@ TEST("clang++-gstdc++ names the missing architecture") {
               "'arm64'");
 }
 
-TEST("clang++-gstdc++ uses the first of several architectures") {
+// It needs other arguments for each architecture, which Clang before 16
+// cannot take.
+TEST("clang++-gstdc++ before Clang 16 uses the first of several "
+     "architectures") {
   Installation inst;
+  inst.useClang("14.0.6");
   inst.installGCCLibstdcxx();
   const Run two = inst.run("o64-clang++-gstdc++", {"-arch", "x86_64", "-arch",
                                                   "arm64", "-c", "a.cpp"});
   checkSucceeded(two);
   CHECK_EQ(two.allArgsAfter("-arch"), (StringVector{"x86_64"}));
   CHECK_CONTAINS(two.diagnostics,
-                 "the libstdc++ of ./build_gcc.sh supports one architecture "
-                 "only; using 'x86_64'");
+                 "clang 15 and older can use the libstdc++ of ./build_gcc.sh "
+                 "for one architecture only; using 'x86_64'");
   CHECK_CONTAINS(two.firstArgAfter("-isystem"),
                  "/x86_64-apple-darwin27.3/include/c++/16.1.0");
   const Run arm = inst.run("oa64-clang++-gstdc++", {"-c", "a.cpp"});
@@ -415,13 +419,10 @@ TEST("-foc-use-gcc-libstdc++ wins over the name -libc++") {
   Installation inst;
   inst.installGCCLibstdcxx();
   const Run run = inst.run("x86_64-apple-darwin27.3-clang++-libc++",
-                           {"-foc-use-gcc-libstdc++", "-arch", "x86_64",
-                            "-arch", "arm64", "-c", "a.cpp"});
+                           {"-foc-use-gcc-libstdc++", "-c", "a.cpp"});
   checkSucceeded(run);
   CHECK(run.has("-stdlib=libstdc++"));
   CHECK(run.has("-femulated-tls"));
-  CHECK_EQ(run.allArgsAfter("-arch"), (StringVector{"x86_64"}));
-  CHECK_CONTAINS(run.diagnostics, "supports one architecture only");
 }
 
 TEST("-stdlib=gcc-libstdc++ is the same as -foc-use-gcc-libstdc++") {
@@ -562,6 +563,429 @@ TEST("clang before 14 gets -Qunused-arguments for the C++ options") {
   CHECK(run.has("-stdlib=libc++"));
   CHECK_EQ(run.count("-Qunused-arguments"), 1);
   CHECK(!run.has("--start-no-unused-arguments"));
+}
+
+//
+// A C++ library for each architecture (-Xarch_<arch> -stdlib=)
+//
+
+namespace {
+
+const char *const Start = "--start-no-unused-arguments";
+const char *const End = "--end-no-unused-arguments";
+
+// The arguments after each -Xarch_<arch>.
+StringVector xarchArgs(const Run &run, const std::string &arch) {
+  return run.allArgsAfter("-Xarch_" + arch);
+}
+
+// The arguments between the pair of markers around the first occurrence of
+// arg; empty if it is not between markers.
+StringVector markedGroupWith(const Run &run, const std::string &arg) {
+  const int index = run.indexOf(arg);
+
+  if (index < 0)
+    return StringVector();
+
+  int start = index;
+
+  while (start >= 0 && run.args[start] != Start) {
+    if (run.args[start] == End)
+      return StringVector();
+    --start;
+  }
+
+  if (start < 0)
+    return StringVector();
+
+  StringVector group;
+
+  for (size_t i = start + 1; i < run.args.size() && run.args[i] != End; ++i)
+    group.push_back(run.args[i]);
+
+  return group;
+}
+
+// Each argument of args after -Xarch_<arch>.
+StringVector withXarch(const std::string &arch, const StringVector &args) {
+  StringVector result;
+
+  for (const std::string &arg : args)
+    result.insert(result.end(), {"-Xarch_" + arch, arg});
+
+  return result;
+}
+
+StringVector concat(StringVector a, const StringVector &b) {
+  a.insert(a.end(), b.begin(), b.end());
+  return a;
+}
+
+} // unnamed namespace
+
+// Clang 16 and later take -stdlib= and the arguments for the headers and
+// libraries after -Xarch_<arch> for that slice (measured with Clang 16.0.6
+// to 23.1.6). Clang reads one argument after -Xarch_, so an option and its
+// value are joined; -l<name> and input files work there only with -Wl,.
+TEST("-Xarch_<arch> -stdlib= sets the library of one architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const Run run =
+      inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64", "-Xarch_x86_64",
+                         "-stdlib=gcc-libstdc++", "-Xarch_arm64",
+                         "-stdlib=libc++", "a.o", "-o", "a.out"});
+  checkSucceeded(run);
+  const std::string base = inst.binDir() + "/../x86_64-apple-darwin27.3";
+  const std::string gcc =
+      inst.binDir() + "/../lib/gcc/x86_64-apple-darwin27.3/16.1.0";
+  const std::string headers = base + "/include/c++/16.1.0";
+  const std::string libcxx = inst.sdkPath() + "/usr/include/c++/v1";
+
+  CHECK_EQ(xarchArgs(run, "x86_64"),
+           StringVector({"-stdlib=libstdc++", "-nostdinc++", "-femulated-tls",
+                         "-nodefaultlibs", "-Wl," + base + "/lib/libstdc++.a",
+                         "-Wl," + base + "/lib/libsupc++.a",
+                         "-Wl," + gcc + "/libgcc.a",
+                         "-Wl," + gcc + "/libgcc_eh.a", "-Wl,-lc",
+                         "-isystem" + headers,
+                         "-isystem" + headers + "/x86_64-apple-darwin27.3",
+                         "-isystem" + headers + "/backward"}));
+  CHECK_EQ(xarchArgs(run, "arm64"),
+           StringVector({"-stdlib=libc++", "-nostdinc++",
+                         "-isystem" + libcxx}));
+
+  // Clang warns about an argument after -Xarch_ that a slice does not use,
+  // such as -isystem when it only links, so all of them are marked.
+  CHECK_EQ(markedGroupWith(run, "-Xarch_x86_64"),
+           concat(withXarch("x86_64", {"-stdlib=libstdc++", "-nostdinc++",
+                                       "-femulated-tls", "-nodefaultlibs",
+                                       "-Wl," + base + "/lib/libstdc++.a",
+                                       "-Wl," + base + "/lib/libsupc++.a",
+                                       "-Wl," + gcc + "/libgcc.a",
+                                       "-Wl," + gcc + "/libgcc_eh.a",
+                                       "-Wl,-lc"}),
+                  withXarch("arm64", {"-stdlib=libc++", "-nostdinc++"})));
+  CHECK_EQ(markedGroupWith(run, "-isystem" + headers),
+           concat(withXarch("x86_64",
+                            {"-isystem" + headers,
+                             "-isystem" + headers + "/x86_64-apple-darwin27.3",
+                             "-isystem" + headers + "/backward"}),
+                  withXarch("arm64", {"-isystem" + libcxx})));
+  CHECK_EQ(run.count("-stdlib=libc++"), 1);
+  CHECK_EQ(run.argAfter("-isysroot"), inst.sdkPath());
+  CHECK(run.orderOf("-isysroot", "-stdlib=libstdc++"));
+  CHECK_EQ(run.allArgsAfter("-arch"), StringVector({"x86_64", "arm64"}));
+}
+
+// Clang keeps the place of an argument after -Xarch_, so in each slice the
+// C++ headers come before the intrinsic headers of Clang.
+TEST("the C++ headers of each architecture come before Clang's own") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const Run run =
+      inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64", "-Xarch_arm64",
+                         "-stdlib=gcc-libstdc++", "-c", "a.cpp"});
+  checkSucceeded(run);
+  const std::string clangHeaders =
+      Installation::fakeClangBin("23.1.5") + "/../lib/clang/23/include";
+  CHECK_EQ(run.allArgsAfter("-isystem"), StringVector({clangHeaders}));
+  CHECK(run.orderOf("-isystem" + inst.sdkPath() + "/usr/include/c++/v1",
+                    "-isystem"));
+  CHECK(run.orderOf("-isystem" + inst.binDir() +
+                        "/../aarch64-apple-darwin27.3/include/c++/16.1.0",
+                    "-isystem"));
+}
+
+TEST("the libstdc++ of build_gcc.sh for each architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx("16.1.0");
+  const std::string root = inst.binDir() + "/..";
+
+  for (const char *triple :
+       {"x86_64-apple-darwin27.3", "aarch64-apple-darwin27.3"}) {
+    REQUIRE(ut::writeFile(root + "/lib/gcc/" + triple +
+                              "/16.1.0/libemutls_w.a",
+                          ""));
+  }
+
+  const Run run = inst.run("o64-clang++-gstdc++",
+                           {"-arch", "x86_64", "-arch", "arm64", "a.o", "-o",
+                            "a.out"},
+                           {"OSXCROSS_GCC_NO_STATIC_RUNTIME=1"});
+  checkSucceeded(run);
+  // Each one after -Xarch_.
+  CHECK_EQ(run.count("-stdlib=libstdc++"), 2);
+
+  for (const char *arch : {"x86_64", "arm64"}) {
+    ut::Context context(arch);
+    const std::string triple = std::string(arch == std::string("x86_64")
+                                               ? "x86_64"
+                                               : "aarch64") +
+                               "-apple-darwin27.3";
+    const std::string headers =
+        root + "/" + triple + "/include/c++/16.1.0";
+    CHECK_EQ(xarchArgs(run, arch),
+             StringVector({"-stdlib=libstdc++", "-nostdinc++",
+                           "-femulated-tls", "-nodefaultlibs",
+                           "-L" + root + "/lib/gcc/" + triple + "/16.1.0",
+                           "-L" + root + "/" + triple + "/lib",
+                           "-Wl,-lstdc++", "-Wl,-lsupc++", "-Wl,-lgcc",
+                           "-Wl,-lemutls_w", "-Wl,-lc",
+                           "-isystem" + headers,
+                           "-isystem" + headers + "/" + triple,
+                           "-isystem" + headers + "/backward"}));
+  }
+}
+
+TEST("each architecture without the libstdc++ of build_gcc.sh is named") {
+  Installation inst;
+  const Run run = inst.run("o64-clang++-gstdc++",
+                           {"-arch", "x86_64", "-arch", "arm64", "-c",
+                            "a.cpp"});
+  CHECK_EQ(run.proc.exitCode, 1);
+  CHECK_EQ(run.diagnostics,
+           "osxcross: error: the libstdc++ of ./build_gcc.sh is not "
+           "installed for 'x86_64'\n"
+           "osxcross: error: the libstdc++ of ./build_gcc.sh is not "
+           "installed for 'arm64'\n");
+
+  inst.installGCCLibstdcxx();
+  const Run arm64e = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64e",
+                                        "-stdlib=gcc-libstdc++", "-c",
+                                        "a.cpp"});
+  checkFailed(arm64e, "the libstdc++ of ./build_gcc.sh is not installed for "
+                      "'arm64e'");
+  CHECK_NOT_CONTAINS(arm64e.diagnostics, "'x86_64'");
+}
+
+// The arguments go out once, without -Xarch_, so the command line is the
+// same as with -stdlib= alone.
+TEST("the same library for all architectures goes out once") {
+  Installation inst;
+  inst.installGCCLibstdcxx();
+  const StringVector archs = {"-arch", "x86_64", "-arch", "arm64"};
+
+  const Run plain = inst.run(ClangXX, concat(archs, {"-stdlib=libc++", "a.o",
+                                                    "-o", "a.out"}));
+  const Run xarch = inst.run(
+      ClangXX, concat(archs, {"-Xarch_x86_64", "-stdlib=libc++",
+                              "-Xarch_arm64", "-stdlib=libc++", "a.o", "-o",
+                              "a.out"}));
+  checkSucceeded(xarch);
+  CHECK_EQ(xarch.args, plain.args);
+  CHECK(!xarch.has("-Xarch_x86_64"));
+
+  // One architecture with the libstdc++ of build_gcc.sh.
+  const Run one = inst.run(ClangXX, {"-arch", "x86_64", "-Xarch_x86_64",
+                                     "-stdlib=gcc-libstdc++", "a.o", "-o",
+                                     "a.out"});
+  const Run gstdcxx = inst.run("o64-clang++-gstdc++", {"a.o", "-o", "a.out"});
+  checkSucceeded(one);
+  CHECK_EQ(one.args, gstdcxx.args);
+}
+
+// Clang reads the options of each architecture in order, and the last one
+// counts.
+TEST("the last -stdlib= that applies to an architecture counts") {
+  Installation inst;
+  inst.installGCCLibstdcxx();
+  const StringVector archs = {"-arch", "x86_64", "-arch", "arm64"};
+
+  const Run plainLast = inst.run(
+      ClangXX, concat(archs, {"-Xarch_arm64", "-stdlib=gcc-libstdc++",
+                              "-stdlib=libc++", "-c", "a.cpp"}));
+  checkSucceeded(plainLast);
+  CHECK(!plainLast.has("-Xarch_arm64"));
+  CHECK(plainLast.has("-stdlib=libc++"));
+
+  const Run xarchLast = inst.run(
+      ClangXX, concat(archs, {"-stdlib=libc++", "-Xarch_arm64",
+                              "-stdlib=gcc-libstdc++", "-Xarch_arm64",
+                              "--stdlib=libc++", "-Xarch_x86_64",
+                              "-stdlib=gcc-libstdc++", "-c", "a.cpp"}));
+  checkSucceeded(xarchLast);
+  CHECK_EQ(xarchArgs(xarchLast, "arm64")[0], "-stdlib=libc++");
+  CHECK_EQ(xarchArgs(xarchLast, "x86_64")[0], "-stdlib=libstdc++");
+
+  // -stdlib=default leaves the choice to the wrapper: libc++ here.
+  const Run withDefault = inst.run(
+      ClangXX, concat(archs, {"-stdlib=gcc-libstdc++", "-Xarch_arm64",
+                              "-stdlib=default", "-c", "a.cpp"}));
+  checkSucceeded(withDefault);
+  CHECK_EQ(xarchArgs(withDefault, "arm64")[0], "-stdlib=libc++");
+  CHECK_EQ(xarchArgs(withDefault, "x86_64")[0], "-stdlib=libstdc++");
+}
+
+// Without -arch, the architecture of the tool name is built. -Xarch_ with
+// another architecture applies to none, as with Clang.
+TEST("an unused Xarch -stdlib= gets a warning") {
+  Installation inst;
+  const Run i386 =
+      inst.run(ClangXX, {"-Xarch_i386", "-stdlib=libstdc++", "-c", "a.cpp"});
+  checkSucceeded(i386);
+  CHECK_EQ(i386.diagnostics,
+           "osxcross: warning: argument unused during compilation: "
+           "'-Xarch_i386 -stdlib=libstdc++'\n");
+  CHECK(i386.has("-stdlib=libc++"));
+  CHECK(!i386.has("-Xarch_i386"));
+
+  const Run bogus =
+      inst.run(ClangXX, {"-Xarch_bogus", "-stdlib=libc++", "-c", "a.cpp"});
+  checkSucceeded(bogus);
+  CHECK_EQ(bogus.diagnostics,
+           "osxcross: warning: argument unused during compilation: "
+           "'-Xarch_bogus -stdlib=libc++'\n");
+
+  checkFailed(inst.run(ClangXX, {"-Xarch_x86_64", "-stdlib=bogus", "-c",
+                                 "a.cpp"}),
+              "value of '-stdlib=' must be");
+  checkFailed(inst.run(ClangXX, {"-Xarch_x86_64", "-stdlib", "-c", "a.cpp"}),
+              "expected '-Xarch_x86_64 -stdlib=<val>' instead of "
+              "'-Xarch_x86_64 -stdlib'");
+}
+
+// Clang 23 applies -Xarch_x86_64 to x86_64h and the other way round, and
+// some versions do the same for arm64 and arm64e (see the deployment
+// target). The library given last for either of them counts for both.
+TEST("the architectures of a pair get the same library") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  const Run x86 = inst.run(inst.toolName("x86_64", "clang++"),
+                           {"-arch", "x86_64", "-arch", "x86_64h",
+                            "-mmacosx-version-min=10.9", "-Xarch_x86_64h",
+                            "-stdlib=libstdc++", "-c", "a.cpp"});
+  checkSucceeded(x86);
+  CHECK_EQ(x86.diagnostics,
+           "osxcross: warning: 'x86_64' and 'x86_64h' cannot have different "
+           "C++ libraries; using 'libstdc++' for both\n");
+  CHECK(x86.has("-stdlib=libstdc++"));
+  CHECK(!x86.has("-Xarch_x86_64h"));
+
+  Installation arm;
+  arm.installGCCLibstdcxx();
+  const Run arm64e = arm.run(ClangXX, {"-arch", "arm64", "-arch", "arm64e",
+                                       "-Xarch_arm64e", "-stdlib=libc++",
+                                       "-Xarch_arm64", "-stdlib=gcc-libstdc++",
+                                       "-c", "a.cpp"},
+                             {"OSXCROSS_NO_EXTENSION_WARNINGS=1"});
+  CHECK_EQ(arm64e.proc.exitCode, 1);
+  CHECK_EQ(arm64e.diagnostics,
+           "osxcross: warning: 'arm64' and 'arm64e' cannot have different "
+           "C++ libraries; using 'gcc-libstdc++' for both\n"
+           "osxcross: error: the libstdc++ of ./build_gcc.sh is not "
+           "installed for 'arm64e'\n");
+}
+
+// With only one of x86_64 and x86_64h built, -Xarch_ with the other one
+// applies to it, as with Clang 23.
+TEST("Xarch -stdlib= of the other x86_64 architecture") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  const Run run = inst.run(inst.toolName("x86_64", "clang++"),
+                           {"-arch", "x86_64h", "-arch", "i386",
+                            "-Xarch_x86_64", "-stdlib=libc++", "-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK_EQ(xarchArgs(run, "x86_64h")[0], "-stdlib=libc++");
+  CHECK_EQ(xarchArgs(run, "i386")[0], "-stdlib=libstdc++");
+}
+
+// libc++ raises the default deployment target to 10.7. With a library for
+// each architecture, the other architectures get the default library for
+// that target.
+TEST("libc++ for one architecture raises the default deployment target") {
+  Installation inst(Flavor::STABLE_SDK_10_13);
+  const std::string sdk = inst.sdkPath();
+  const Run run = inst.run(inst.toolName("x86_64", "clang++"),
+                           {"-arch", "i386", "-arch", "x86_64",
+                            "-Xarch_x86_64", "-stdlib=libc++", "-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK(run.has("-mmacosx-version-min=10.7.0"));
+  const std::string libstdcxx = sdk + "/usr/include/c++/4.2.1";
+  CHECK_EQ(xarchArgs(run, "i386"),
+           StringVector({"-stdlib=libstdc++", "-isystem" + libstdcxx,
+                         "-isystem" + libstdcxx + "/backward"}));
+  CHECK_EQ(xarchArgs(run, "x86_64"),
+           StringVector({"-stdlib=libc++", "-nostdinc++",
+                         "-isystem" + sdk + "/usr/include/c++/v1"}));
+
+  checkFailed(inst.run(inst.toolName("x86_64", "clang++"),
+                       {"-arch", "i386", "-arch", "x86_64",
+                        "-mmacosx-version-min=10.6", "-Xarch_x86_64",
+                        "-stdlib=libc++", "-c", "a.cpp"}),
+              "libc++ requires '-mmacosx-version-min=10.7' (or later)");
+
+  // The deployment target of each architecture counts.
+  checkFailed(inst.run(inst.toolName("x86_64", "clang++"),
+                       {"-arch", "x86_64", "-arch", "i386",
+                        "-mmacosx-version-min=10.6", "-Xarch_x86_64",
+                        "-mmacosx-version-min=10.9", "-stdlib=libc++", "-c",
+                        "a.cpp"}),
+              "libc++ requires '-mmacosx-version-min=10.7' (or later)");
+}
+
+// clang links no C++ library and gets no -femulated-tls (see above).
+TEST("clang gets the C++ library of each architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx();
+  const Run run = inst.run(Clang, {"-arch", "x86_64", "-arch", "arm64",
+                                   "-Xarch_x86_64", "-stdlib=gcc-libstdc++",
+                                   "a.o", "-o", "a.out"});
+  checkSucceeded(run);
+  const StringVector x86 = xarchArgs(run, "x86_64");
+  REQUIRE(x86.size() >= 3);
+  const std::string headers =
+      inst.binDir() + "/../x86_64-apple-darwin27.3/include/c++/16.1.0";
+  CHECK_EQ(StringVector(x86.begin(), x86.begin() + 3),
+           StringVector({"-stdlib=libstdc++", "-nostdinc++",
+                         "-isystem" + headers}));
+  CHECK_NOT_CONTAINS(run.commandLine(), "-femulated-tls");
+  CHECK_NOT_CONTAINS(run.commandLine(), "-nodefaultlibs");
+}
+
+TEST("-nostdinc++ leaves out the C++ headers of each architecture") {
+  Installation inst;
+  inst.installGCCLibstdcxx();
+  const Run run = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64",
+                                     "-Xarch_x86_64", "-stdlib=gcc-libstdc++",
+                                     "-nostdinc++", "-c", "a.cpp"});
+  checkSucceeded(run);
+  CHECK_EQ(xarchArgs(run, "arm64"),
+           StringVector({"-stdlib=libc++", "-nostdinc++"}));
+  CHECK_EQ(run.allArgsAfter("-isystem").size(), 1);
+}
+
+// Clang before 16 takes the C++ library of all slices from the arguments
+// without -Xarch_ (measured with Clang 3.4 to 15.0.7).
+TEST("Clang before 16 takes one C++ library for all architectures") {
+  Installation inst;
+  inst.useClang("15.0.7");
+  inst.installGCCLibstdcxx();
+  const Run differ = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64",
+                                        "-Xarch_x86_64",
+                                        "-stdlib=gcc-libstdc++", "-c",
+                                        "a.cpp"},
+                              {"OSXCROSS_NO_EXTENSION_WARNINGS=1"});
+  CHECK_EQ(differ.proc.exitCode, 1);
+  CHECK_EQ(differ.diagnostics,
+           "osxcross: error: different C++ libraries for the architectures "
+           "('-Xarch_<arch> -stdlib=') require clang 16 (or later)\n"
+           "osxcross: note: 'x86_64' uses 'gcc-libstdc++'\n"
+           "osxcross: note: 'arm64' uses 'libc++'\n");
+
+  // The same library as the default is fine.
+  const Run same = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64",
+                                      "-Xarch_arm64", "-stdlib=libc++", "-c",
+                                      "a.cpp"});
+  checkSucceeded(same);
+  CHECK(same.has("-stdlib=libc++"));
+  CHECK(!same.has("-Xarch_arm64"));
+
+  inst.useClang("16.0.6");
+  const Run clang16 = inst.run(ClangXX, {"-arch", "x86_64", "-arch", "arm64",
+                                         "-Xarch_x86_64",
+                                         "-stdlib=gcc-libstdc++", "-c",
+                                         "a.cpp"},
+                               {"OSXCROSS_NO_EXTENSION_WARNINGS=1"});
+  checkSucceeded(clang16);
+  CHECK_EQ(xarchArgs(clang16, "x86_64")[0], "-stdlib=libstdc++");
 }
 
 //

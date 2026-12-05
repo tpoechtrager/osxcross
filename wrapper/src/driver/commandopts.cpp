@@ -168,11 +168,11 @@ bool versionMin(const ParsedOption &opt) {
   return true;
 }
 
-bool cxxStdlib(const ParsedOption &opt) {
-  if (opt.target.isGCC())
-    warnExtension("'-stdlib='");
-
-  if (!parseCXXStdlib(opt.val, opt.commandLine.cxxStdlib)) {
+// Reads the value of -stdlib=, also after -Xarch_, into cxxStdlib. Prints an
+// error and returns false if it is none of the known values.
+bool readCXXStdlib(const Target &target, const char *value,
+                   CXXStdlib &cxxStdlib) {
+  if (!parseCXXStdlib(value, cxxStdlib)) {
     const StringVector values = getCXXStdlibStrings();
     err << "value of '-stdlib=' must be ";
 
@@ -186,8 +186,7 @@ bool cxxStdlib(const ParsedOption &opt) {
     return false;
   }
 
-  if (opt.target.isClang() &&
-      opt.commandLine.cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
+  if (target.isClang() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX) {
     const std::string option =
         std::string("'-stdlib=") +
         getCXXStdlibString(CXXStdlib::GCC_LIBSTDCXX) + "'";
@@ -197,8 +196,24 @@ bool cxxStdlib(const ParsedOption &opt) {
   return true;
 }
 
+bool cxxStdlib(const ParsedOption &opt) {
+  if (opt.target.isGCC())
+    warnExtension("'-stdlib='");
+
+  CXXStdlib value;
+
+  if (!readCXXStdlib(opt.target, opt.val, value))
+    return false;
+
+  opt.commandLine.cxxStdlib = value;
+  opt.commandLine.cxxStdlibOptions.push_back({Arch::UNKNOWN_ARCH, value});
+  return true;
+}
+
 bool useGCCLibstdcxx(const ParsedOption &opt) {
   opt.commandLine.cxxStdlib = CXXStdlib::GCC_LIBSTDCXX;
+  opt.commandLine.cxxStdlibOptions.push_back(
+      {Arch::UNKNOWN_ARCH, CXXStdlib::GCC_LIBSTDCXX});
   return true;
 }
 
@@ -324,6 +339,7 @@ const char *getJoinedValue(const Parser::Option &entry, const char *suffix) {
 
 // Returns true for the handlers of options that the wrapper applies to all
 // architectures, such as those of the SDK, the C++ library and the headers.
+// With Clang, xarch() reads -stdlib= for one architecture.
 bool appliesToAllArchs(const OptFun fun) {
   static const OptFun Handlers[] = {
     cxxStdlib, isysroot, sysroot, noStandardHeaders, useGCCLibstdcxx,
@@ -345,10 +361,10 @@ extern Parser options;
 // -Xarch_<arch> <arg> passes <arg> to the compiler for <arch> only. xarch()
 // looks <arg> up in the wrapper's table, but does not run its handler, which
 // would apply the option to all architectures. It stores the deployment
-// target of -mmacosx-version-min and -mtargetos= for the architecture, and
-// it checks an include path. The parser does not pass the pair on, so
-// xarch() adds every pair that it accepts to userArgs, except a deployment
-// target.
+// target of -mmacosx-version-min and -mtargetos= and, for Clang, the C++
+// library of -stdlib= for the architecture, and it checks an include path.
+// The parser does not pass the pair on, so xarch() adds every pair that it
+// accepts to userArgs, except a deployment target and a C++ library.
 bool xarch(const ParsedOption &opt) {
   const std::string xarchOption = std::string(opt.name) + opt.val;
   const char *arg = *opt.args; // nullptr if -Xarch_<arch> is the last
@@ -385,7 +401,11 @@ bool xarch(const ParsedOption &opt) {
     return false;
   };
 
-  if (fun && appliesToAllArchs(fun))
+  // Clang 16 and later take a C++ library for each architecture (see
+  // Target::setCXXStdlibsFromOptions()).
+  const bool clangCXXStdlib = opt.target.isClang() && fun == cxxStdlib;
+
+  if (fun && appliesToAllArchs(fun) && !clangCXXStdlib)
     return refuse(entry->name, /*allArchs=*/true);
 
   // GCC rejects -Xarch_ itself and builds one architecture. As an extension,
@@ -405,7 +425,7 @@ bool xarch(const ParsedOption &opt) {
   if (fun && selectsTarget(fun))
     return refuse(entry->name, /*allArchs=*/false);
 
-  if (fun == versionMin || fun == targetOS) {
+  if (fun == versionMin || fun == targetOS || clangCXXStdlib) {
     const char *value = getJoinedValue(*entry, suffix);
 
     if (!value || !*value) {
@@ -417,6 +437,25 @@ bool xarch(const ParsedOption &opt) {
 
     // Accepts the names of -arch, such as aarch64 for arm64.
     const Arch xarchArch = parseArch(opt.val);
+
+    // The option is not passed on, because buildCompilerCommand() passes the
+    // options of the C++ library of each architecture.
+    if (clangCXXStdlib) {
+      CXXStdlib xarchCXXStdlib;
+
+      if (!readCXXStdlib(opt.target, value, xarchCXXStdlib))
+        return false;
+
+      if (xarchArch == Arch::UNKNOWN_ARCH)
+        warn << "argument unused during compilation: '" << xarchOption << " "
+             << arg << "'" << warn.endl();
+      else
+        opt.commandLine.cxxStdlibOptions.push_back(
+            {xarchArch, xarchCXXStdlib});
+
+      return true;
+    }
+
     const char *targetOSValue = fun == targetOS ? value : nullptr;
     const OSVersion version =
         targetOSValue ? parseTargetOS(value) : parseVersionMin(value);

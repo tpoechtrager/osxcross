@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 #include "tools/tools.h"
@@ -109,6 +110,47 @@ bool Target::hasArch(const Arch arch) const {
   return false;
 }
 
+// Clang 23 matches -Xarch_<arch> by the architecture of the triple, in which
+// x86_64h is x86_64 and arm64e is not arm64. So with only one of x86_64 and
+// x86_64h built, -Xarch_ with the other one applies to it. Older Clang
+// versions match differently; the wrapper follows Clang 23 for all of them.
+bool Target::isOptionForArch(const Arch optionArch, const Arch arch) const {
+  if (optionArch == Arch::UNKNOWN_ARCH || optionArch == arch)
+    return true;
+
+  const bool x86Pair =
+      (optionArch == Arch::X86_64 && arch == Arch::X86_64H) ||
+      (optionArch == Arch::X86_64H && arch == Arch::X86_64);
+
+  return x86Pair && !hasArch(optionArch);
+}
+
+std::vector<std::pair<size_t, size_t>> Target::getArchPairs() const {
+  static const Arch Pairs[][2] = {
+    {Arch::X86_64, Arch::X86_64H},
+    {Arch::ARM64, Arch::ARM64E}
+  };
+
+  std::vector<std::pair<size_t, size_t>> pairs;
+
+  for (const auto &pair : Pairs) {
+    size_t first = archs.size();
+    size_t second = archs.size();
+
+    for (size_t i = 0; i < archs.size(); ++i) {
+      if (archs[i].arch == pair[0])
+        first = i;
+      else if (archs[i].arch == pair[1])
+        second = i;
+    }
+
+    if (first < archs.size() && second < archs.size())
+      pairs.push_back(std::make_pair(first, second));
+  }
+
+  return pairs;
+}
+
 OSVersion Target::commonDeploymentTarget(const CommandLine &commandLine) {
   const OSVersion &tripleVersion = commandLine.userTriple.osVersion;
   const bool darwinTriple = startsWith(commandLine.userTriple.os, "darwin");
@@ -161,22 +203,6 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
   // family check below can warn when it raises one of them.
   std::vector<Arch> xarchTargets;
 
-  // Clang 23 matches -Xarch_<arch> by the architecture of the triple, in
-  // which x86_64h is x86_64 and arm64e is not arm64. So with only one of
-  // x86_64 and x86_64h built, -Xarch_ with the other one applies to it.
-  // Older Clang versions match differently; the wrapper follows Clang 23 for
-  // all of them.
-  auto appliesTo = [&](const Arch optionArch, const Arch arch) {
-    if (optionArch == Arch::UNKNOWN_ARCH || optionArch == arch)
-      return true;
-
-    const bool x86Pair =
-        (optionArch == Arch::X86_64 && arch == Arch::X86_64H) ||
-        (optionArch == Arch::X86_64H && arch == Arch::X86_64);
-
-    return x86Pair && !hasArch(optionArch);
-  };
-
   for (ArchTarget &archTarget : archs) {
     // Clang reads the options that apply to the architecture in the given
     // order, and the last one counts. A plain one replaces the -Xarch_ ones
@@ -188,7 +214,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
     const CommandLine::VersionMin *targetOS = nullptr;
 
     for (const CommandLine::VersionMin &option : commandLine.versionMins) {
-      if (!appliesTo(option.arch, archTarget.arch))
+      if (!isOptionForArch(option.arch, archTarget.arch))
         continue;
 
       last = &option;
@@ -243,7 +269,7 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
   for (const CommandLine::VersionMin &versionMin : commandLine.versionMins) {
     const bool used =
         std::any_of(archs.begin(), archs.end(), [&](const ArchTarget &a) {
-          return appliesTo(versionMin.arch, a.arch);
+          return isOptionForArch(versionMin.arch, a.arch);
         });
 
     if (!used) {
@@ -262,26 +288,11 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
   // Depending on its version, Clang applies -Xarch_x86_64 to x86_64h as well,
   // and -Xarch_arm64 to arm64e, so both architectures of each pair get the
   // higher of their targets.
-  static const Arch Families[][2] = {
-    {Arch::X86_64, Arch::X86_64H},
-    {Arch::ARM64, Arch::ARM64E}
-  };
+  for (const std::pair<size_t, size_t> &pair : getArchPairs()) {
+    ArchTarget *first = &archs[pair.first];
+    ArchTarget *second = &archs[pair.second];
 
-  auto findArch = [&](const Arch arch) -> ArchTarget * {
-    for (ArchTarget &archTarget : archs) {
-      if (archTarget.arch == arch)
-        return &archTarget;
-    }
-
-    return nullptr;
-  };
-
-  for (const auto &family : Families) {
-    ArchTarget *first = findArch(family[0]);
-    ArchTarget *second = findArch(family[1]);
-
-    if (!first || !second ||
-        first->deploymentTarget == second->deploymentTarget)
+    if (first->deploymentTarget == second->deploymentTarget)
       continue;
 
     const OSVersion higher =
@@ -290,8 +301,8 @@ bool Target::resolveDeploymentTargets(const CommandLine &commandLine,
     for (ArchTarget *member : {first, second}) {
       if (member->deploymentTarget != higher &&
           std::count(xarchTargets.begin(), xarchTargets.end(), member->arch))
-        warn << "'" << getArchName(family[0]) << "' and '"
-             << getArchName(family[1]) << "' cannot have different "
+        warn << "'" << getArchName(first->arch) << "' and '"
+             << getArchName(second->arch) << "' cannot have different "
              << "deployment targets; using " << higher.displayStr()
              << " for both" << warn.endl();
 

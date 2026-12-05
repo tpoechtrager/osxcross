@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cstddef>
 #include <cstdlib>
 #include <initializer_list>
 #include <string>
@@ -37,7 +38,7 @@ namespace target {
 
 Target::Target()
     : qUnusedAdded(), compiler(getDefaultCompilerIdentifier()),
-      compilerName(getDefaultCompilerName()), cxxStdlib(CXXStdlib::UNSET) {
+      compilerName(getDefaultCompilerName()) {
   execDir = getExecutableDir();
 
   if (execDir.empty()) {
@@ -77,6 +78,54 @@ void Target::addWrapperArgForEachArch(const StringVector &args) {
   for (size_t i = 0; i < archs.size(); ++i)
     addWrapperArgs({std::string("-Xarch_") + getArchName(archs[i].arch),
                     args[i]});
+}
+
+// Clang reads one argument after -Xarch_<arch>, so an option and its value
+// are joined. Clang passes -l<name> after -Xarch_ to the linker as a bare
+// <name>, and it drops an input file there, so both go to the linker with
+// -Wl,. All of them are arguments that the compiler may not use: Clang warns
+// about one after -Xarch_ that it does not use for a slice, even about
+// -isystem when it only links. The markers in argsOfArchs are left out.
+void Target::addWrapperArgsForEachArch(
+    const std::vector<StringVector> &argsOfArchs) {
+  assert(argsOfArchs.size() == archs.size() && !argsOfArchs.empty());
+
+  if (std::equal(argsOfArchs.begin() + 1, argsOfArchs.end(),
+                 argsOfArchs.begin())) {
+    addWrapperArgs(argsOfArchs[0]);
+    return;
+  }
+
+  StringVector xarchArgs;
+
+  for (size_t i = 0; i < archs.size(); ++i) {
+    const std::string xarch =
+        std::string("-Xarch_") + getArchName(archs[i].arch);
+    const StringVector &args = argsOfArchs[i];
+
+    for (size_t j = 0; j < args.size(); ++j) {
+      const std::string &arg = args[j];
+      std::string xarchArg;
+
+      if (arg == "--start-no-unused-arguments" ||
+          arg == "--end-no-unused-arguments")
+        continue;
+
+      if ((arg == "-isystem" || arg == "-L") && j + 1 < args.size())
+        xarchArg = arg + args[++j];
+      else if (arg == "-l" && j + 1 < args.size())
+        xarchArg = "-Wl,-l" + args[++j];
+      else if (startsWith(arg, "-l") || arg[0] != '-')
+        xarchArg = "-Wl," + arg;
+      else
+        xarchArg = arg;
+
+      xarchArgs.push_back(xarch);
+      xarchArgs.push_back(xarchArg);
+    }
+  }
+
+  addMaybeUnusedWrapperArgs(xarchArgs);
 }
 
 // Adds args to dest as options that the compiler may not use, for example
@@ -125,8 +174,6 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Architectures, SDK, triple and compiler
   //
 
-  cxxStdlib = commandLine.cxxStdlib;
-
   if (!resolveArchs(commandLine))
     return false;
 
@@ -154,6 +201,13 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
     findClangVersion(commandLine);
 
   //
+  // C++ standard library of each architecture
+  //
+
+  setCXXStdlibsFromOptions(commandLine);
+  limitArchsForGCCLibstdCXX();
+
+  //
   // Deployment target (-mmacosx-version-min)
   //
 
@@ -171,19 +225,10 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
                                 getMinDeploymentTargetForArch(archTarget.arch));
     }
 
-    if (cxxStdlib == CXXStdlib::LIBCXX) {
+    if (std::count(cxxStdlibs.begin(), cxxStdlibs.end(), CXXStdlib::LIBCXX)) {
       // Default to >= 10.7 for libc++
       commonTarget = std::max(commonTarget, OSVersion(10, 7));
     }
-  }
-
-  // The libstdc++ of ./build_gcc.sh is built for one architecture, so only
-  // the first one is passed to Clang.
-  if (isClang() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX && archs.size() > 1) {
-    warn << "the libstdc++ of ./build_gcc.sh supports one architecture "
-            "only; using '" << getArchName(archs[0].arch) << "'"
-         << warn.endl();
-    archs.resize(1);
   }
 
   if (!resolveDeploymentTargets(commandLine, commonTarget))
@@ -192,10 +237,6 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   if (!checkSDKSupportsDeploymentTargets())
     return false;
 
-  // The checks below use the lowest target, as the C++ library must work on
-  // every architecture.
-  const OSVersion lowestTarget = lowestDeploymentTarget();
-
   //
   // C++ standard library
   //
@@ -203,10 +244,10 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // The wrapper chooses the C++ library for Clang and GCC only. For another
   // compiler it adds neither -stdlib= nor C++ header directories.
   if (isClang() || isGCC()) {
-    if (!resolveCXXStdlib(lowestTarget))
+    if (!resolveCXXStdlibs())
       return false;
 
-    if (!setCXXHeaderPath(commandLine))
+    if (!setCXXHeaderDirs(commandLine))
       return false;
   }
 
@@ -375,7 +416,7 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // Legacy deployment targets and the environment of the invoked tools
   //
 
-  if (lowestTarget < OSVersion(10, 6) &&
+  if (lowestDeploymentTarget() < OSVersion(10, 6) &&
       !getenv("OSXCROSS_NO_10_5_DEPRECATION_WARNING")) {
     warn << "deployment targets below macOS 10.6 are unsupported; "
             "the resulting binaries may not work"
@@ -392,7 +433,8 @@ bool Target::buildCompilerCommand(const CommandLine &commandLine) {
   // GCC or Clang with the libstdc++ of ./build_gcc.sh: GCC's libstdc++ is
   // used.
   const bool isGCCLibstdcxx =
-      isGCC() || (isClang() && cxxStdlib == CXXStdlib::GCC_LIBSTDCXX);
+      isGCC() || (isClang() && std::count(cxxStdlibs.begin(), cxxStdlibs.end(),
+                                          CXXStdlib::GCC_LIBSTDCXX));
 
   if (buildFlavor.isLLVM() && isGCC()) {
     // The LLVM as wrapper needs GCC's selected deployment target and SDK.

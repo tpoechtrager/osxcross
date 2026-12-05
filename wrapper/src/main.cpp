@@ -25,6 +25,7 @@
 
 #include "compat.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -184,8 +185,20 @@ int main(int argc, char **argv) {
       dbg << "detected target triple: " << target.triple.str() << dbg.endl();
       dbg << "detected compiler: " << target.compilerName << dbg.endl();
 
-      dbg << "detected stdlib: " << getCXXStdlibString(target.cxxStdlib)
-          << dbg.endl();
+      // One library, or the library of each architecture if they differ.
+      const std::vector<CXXStdlib> &cxxStdlibs = target.cxxStdlibs;
+      dbg << "detected stdlib: ";
+
+      if (std::equal(cxxStdlibs.begin() + 1, cxxStdlibs.end(),
+                     cxxStdlibs.begin())) {
+        dbg << getCXXStdlibString(cxxStdlibs[0]);
+      } else {
+        for (size_t i = 0; i < cxxStdlibs.size(); ++i)
+          dbg << (i ? ", " : "") << getCXXStdlibString(cxxStdlibs[i]) << " ("
+              << getArchName(target.archs[i].arch) << ")";
+      }
+
+      dbg << dbg.endl();
 
       b.resume();
     }

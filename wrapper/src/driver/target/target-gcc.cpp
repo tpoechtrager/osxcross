@@ -22,7 +22,6 @@
 #include "compat.h"
 
 #include <algorithm>
-#include <cassert>
 #include <cstdlib>
 #include <string>
 #include <utility>
@@ -77,34 +76,41 @@ bool Target::findGCCInstallation(Arch arch, std::string &installTriple,
   return true;
 }
 
-// The directory of libgcc and libemutls_w of the GCC found by
-// findGCCInstallation(). The i386 libraries are a multilib of the x86_64 GCC
-// installation.
-std::string Target::getGCCLibDir(Arch arch) const {
-  return getGCCInstallDir() + "/lib/gcc/" + gccTriple + "/" + gccVersionDir +
+// The directory of libgcc and libemutls_w of the GCC that
+// findGCCInstallation() found for arch. The i386 libraries are a multilib of
+// the x86_64 GCC installation.
+std::string Target::getGCCLibDir(Arch arch, const std::string &installTriple,
+                                 const std::string &versionDir) const {
+  return getGCCInstallDir() + "/lib/gcc/" + installTriple + "/" + versionDir +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
-// The directory of libstdc++ and libsupc++ of the GCC found by
-// findGCCInstallation().
-std::string Target::getGCCLibstdcxxDir(Arch arch) const {
-  return getGCCInstallDir() + "/" + gccTriple + "/lib" +
+// The directory of libstdc++ and libsupc++ of the GCC that
+// findGCCInstallation() found for arch.
+std::string
+Target::getGCCLibstdcxxDir(Arch arch, const std::string &installTriple) const {
+  return getGCCInstallDir() + "/" + installTriple + "/lib" +
          (arch == Arch::I386 ? "/i386" : "");
 }
 
 // Links the libstdc++ and libgcc installed by ./build_gcc.sh (clang++-gstdc++)
-// instead of the default libraries:
+// instead of the default libraries, with <dir> from getGCCInstallDir():
 //
-//   <gccInstallDir>/<gccTriple>/lib[/i386]                libstdc++, libsupc++
-//   <gccInstallDir>/lib/gcc/<gccTriple>/<version>[/i386]  libgcc, libemutls_w
+//   <dir>/<triple>/lib[/i386]                libstdc++, libsupc++
+//   <dir>/lib/gcc/<triple>/<version>[/i386]  libgcc, libemutls_w
 //
-// The i386 libraries are a multilib of the x86_64 GCC installation.
-void Target::addGCCRuntimeLibs(Arch arch) {
-  assert(cxxStdlib == CXXStdlib::GCC_LIBSTDCXX);
-  assert(!gccVersionDir.empty()); // findGCCInstallation() succeeded
+// The i386 libraries are a multilib of the x86_64 GCC installation. The
+// arguments go to dest.
+void Target::addGCCRuntimeLibs(Arch arch, StringVector &dest) {
+  std::string installTriple;
+  std::string versionDir;
 
-  const std::string libgccDir = getGCCLibDir(arch);
-  const std::string libstdcxxDir = getGCCLibstdcxxDir(arch);
+  // setCXXHeaderDirs() found it before.
+  if (!findGCCInstallation(arch, installTriple, versionDir))
+    abort();
+
+  const std::string libgccDir = getGCCLibDir(arch, installTriple, versionDir);
+  const std::string libstdcxxDir = getGCCLibstdcxxDir(arch, installTriple);
   const bool dynamic = !useStaticGCCRuntime();
 
   // Clang does not use these options when only compiling.
@@ -152,7 +158,7 @@ void Target::addGCCRuntimeLibs(Arch arch) {
   if (!useSystemUnwinder && !buildFlavor.isLLVM())
     args.push_back("-Wl,-no_compact_unwind");
 
-  addMaybeUnusedWrapperArgs(args);
+  addMaybeUnusedArgs(dest, args);
 }
 
 bool Target::useStaticGCCRuntime() {

@@ -249,24 +249,35 @@ void requireLLD(const std::string &clangBin) {
     SKIP("ld64.lld is missing from the selected Clang installation");
 }
 
-void requireClangSDKVersion(const std::string &dir) {
+// Skips the test if the version of the Clang in dir is known and older than
+// major.
+void requireClangVersion(const std::string &dir, int major,
+                         const std::string &reason) {
   const auto version = ut::runProcess({dir + "/clang", "--version"}, {});
   REQUIRE(version.exitCode == 0);
   const std::string marker = "clang version ";
   const size_t position = version.out.find(marker);
-  // Older drivers do not report the SDK version this test expects.
+
   if (position != std::string::npos &&
       tools::toolchain::parseClangVersion(version.out.c_str() + position +
                                           marker.size()) <
-          tools::toolchain::ClangVersion(13, 0))
-    SKIP("SDK version assertions require Clang 13 or later");
+          tools::toolchain::ClangVersion(major, 0))
+    SKIP(reason);
+}
+
+void requireClangSDKVersion(const std::string &dir) {
+  // Older drivers do not report the SDK version this test expects.
+  requireClangVersion(dir, 13,
+                      "SDK version assertions require Clang 13 or later");
 }
 
 // Starts the real Clang with -### and the command line and the variables of
-// the wrapper (such as COMPILER_PATH), as it would start the compiler.
+// the wrapper (such as COMPILER_PATH), as it would start the compiler. The
+// wrapper starts it with argv[0] set to clang++ for C++, which this does
+// with the clang++ next to it.
 ut::RunResult runRealClang(const Run &run, const std::string &clangDir) {
   StringVector command;
-  command.push_back(run.compiler);
+  command.push_back(clangDir + "/" + run.argv0);
   command.push_back("-###");
   command.insert(command.end(), run.args.begin(), run.args.end());
 
@@ -433,6 +444,31 @@ TEST("the real Clang accepts the command line of the wrapper") {
                      {"-arch", "arm64", "-m64", "--target=arm64-apple-darwin",
                       "-c", "a.c"},
                      {"\"-triple\" \"arm64-apple-macosx12.0.0\""});
+}
+
+// Each slice gets its own C++ library, with no warning about the arguments
+// after -Xarch_.
+TEST("the real Clang takes a C++ library for each architecture") {
+  const std::string dir = realClangBin();
+  requireClangVersion(dir, 16,
+                      "a C++ library for each architecture requires Clang 16");
+
+  for (const char *mode : {"-c", "link"}) {
+    ut::Context context(mode);
+    StringVector args = {"-arch", "i386", "-arch", "x86_64", "-Xarch_i386",
+                         "-stdlib=libstdc++", "-Xarch_x86_64",
+                         "-stdlib=libc++", "-mmacosx-version-min=10.9",
+                         "-Werror"};
+    const bool link = mode == std::string("link");
+    const StringVector rest = link ? StringVector{"a.o", "-o", "a.out"}
+                                   : StringVector{"-c", "a.cpp"};
+    args.insert(args.end(), rest.begin(), rest.end());
+    checkWithRealClang(Flavor::STABLE_SDK_10_13, dir,
+                       "x86_64-apple-darwin17-clang++", args,
+                       link ? StringVector{"\"-lstdc++\"", "\"-lc++\""}
+                            : StringVector{"\"-stdlib=libstdc++\"",
+                                           "\"-stdlib=libc++\""});
+  }
 }
 
 TEST("Clang passes the deployment target and SDK version to LLD") {

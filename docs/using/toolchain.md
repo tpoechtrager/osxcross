@@ -102,6 +102,9 @@ Selecting the C++ library:
 OSXCross prints a warning for each extension. `OSXCROSS_NO_EXTENSION_WARNINGS=1` turns the warnings  
 off.
 
+In a universal binary built with Clang 16 or later, each architecture can have its own C++ library,  
+see [Universal binaries](#universal-binaries).
+
 ## LTO
 
 Requirements:
@@ -177,6 +180,11 @@ the same architecture.
 arm64 and arm64e get the same deployment target, the higher of the two, and so do x86_64 and  
 x86_64h. If only one of x86_64 and x86_64h is built, both `-Xarch_x86_64` and `-Xarch_x86_64h`  
 apply to it, as with Clang 23. `-Xarch_arm64` does not apply to arm64e alone.
+
+With Clang 16 and later, `-Xarch_<arch> -stdlib=<library>` sets the [C++ library](#c-library) of  
+one architecture, for example `-Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 -stdlib=libc++`.  
+arm64 and arm64e get the same library, and so do x86_64 and x86_64h. With older Clang versions,  
+different libraries for the architectures are an error.
 
 With GCC, which builds only one architecture, `-Xarch_<arch>` before `-mmacos-version-min=` or  
 `-mtargetos=` (extension with GCC) applies if `<arch>` is the architecture of the call and is  

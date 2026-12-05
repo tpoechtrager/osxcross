@@ -23,7 +23,7 @@ This applies to the C++ code in `wrapper/`.
 More rules:
 
 - **Abbreviations:** An abbreviation at the start of a camelCase name is
-  written in lower case as a whole (`sdkPath`, `cxxHeaderPath`, `osNum`),
+  written in lower case as a whole (`sdkPath`, `cxxHeaderDirs`, `osNum`),
   elsewhere in upper case (`getSDKPath()`, `isGCC()`, `requiredSDK`).
 - **"stdlib"** is one word, as in the option `-stdlib=`. A name for the
   C++ standard library says CXX: `CXXStdlib`, `getCXXStdlibString()`,

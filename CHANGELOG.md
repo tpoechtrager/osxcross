@@ -6,6 +6,12 @@ All notable changes to OSXCross, newest first.
 
 ### Added
 
+- wrapper: With Clang 16 and later, `-Xarch_<arch> -stdlib=<library>` sets the C++ library of one  
+  architecture of a universal binary, for example  
+  `-arch x86_64 -arch arm64 -Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 -stdlib=libc++`.  
+  The libstdc++ of `build_gcc.sh` now works for each architecture; before, only the first one was  
+  built. With older Clang versions, different libraries for the architectures are an error.  
+  See [Universal binaries](docs/using/toolchain.md#universal-binaries).
 - wrapper: `-Xarch_<arch> -mmacos-version-min=<version>` and  
   `-Xarch_<arch> -mtargetos=macos<version>` set a per-architecture macOS deployment target.
   - With Clang, you can set different deployment targets in a universal binary. For example,  
