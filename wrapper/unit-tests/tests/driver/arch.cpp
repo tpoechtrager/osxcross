@@ -337,8 +337,32 @@ TEST("Xarch with GCC") {
 
   checkFailed(inst.run(Gcc, {"-Xarch_x86_64", "-nostdinc", "-c", "a.c"}),
               "osxcross applies '-nostdinc' to all architectures");
-  checkFailed(inst.run(Gcc, {"-Xarch_x86_64", "-stdlib=libc++", "-c", "a.c"}),
-              "osxcross applies '-stdlib' to all architectures");
+}
+
+// As an extension, -Xarch_<arch> -stdlib= applies to GCC if <arch> is the
+// architecture of the call.
+TEST("Xarch C++ library with GCC") {
+  Installation inst;
+  inst.installFakeGCC();
+
+  const Run same =
+      inst.run(GccXX, {"-Xarch_x86_64", "-stdlib=libc++", "a.o", "-o", "a"});
+  checkSucceeded(same);
+  CHECK(same.has("-nostdinc++"));
+  CHECK(same.has("-lc++"));
+  CHECK(!same.has("-Xarch_x86_64"));
+  CHECK_CONTAINS(same.diagnostics,
+                 "'-Xarch_x86_64 -stdlib=' is an osxcross extension");
+
+  const Run other =
+      inst.run(GccXX, {"-Xarch_arm64", "-stdlib=libc++", "a.o", "-o", "a"});
+  checkSucceeded(other);
+  CHECK(!other.has("-nostdinc++"));
+  CHECK(!other.has("-lc++"));
+  CHECK(!other.has("-Xarch_arm64"));
+  CHECK_CONTAINS(other.diagnostics,
+                 "argument unused during compilation: "
+                 "'-Xarch_arm64 -stdlib=libc++'");
 }
 
 //

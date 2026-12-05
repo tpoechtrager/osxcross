@@ -401,20 +401,23 @@ bool xarch(const ParsedOption &opt) {
     return false;
   };
 
-  // Clang 16 and later take a C++ library for each architecture (see
-  // Target::setCXXStdlibsFromOptions()).
-  const bool clangCXXStdlib = opt.target.isClang() && fun == cxxStdlib;
+  // Clang 16 and later take a C++ library for each architecture, GCC the one
+  // of its architecture (see Target::setCXXStdlibsFromOptions()).
+  const bool xarchCXXStdlib =
+      (opt.target.isClang() || opt.target.isGCC()) && fun == cxxStdlib;
 
-  if (fun && appliesToAllArchs(fun) && !clangCXXStdlib)
+  if (fun && appliesToAllArchs(fun) && !xarchCXXStdlib)
     return refuse(entry->name, /*allArchs=*/true);
 
   // GCC rejects -Xarch_ itself and builds one architecture. As an extension,
-  // the wrapper reads the deployment target after -Xarch_ for GCC, too, and
-  // passes everything else on. Other compilers get -Xarch_ unchanged.
-  const bool gccDeploymentTarget =
-      opt.target.isGCC() && (fun == versionMin || fun == targetOS);
+  // the wrapper reads the deployment target and the C++ library after
+  // -Xarch_ for GCC, too, and passes everything else on. Other compilers get
+  // -Xarch_ unchanged.
+  const bool gccExtension =
+      opt.target.isGCC() &&
+      (fun == versionMin || fun == targetOS || fun == cxxStdlib);
 
-  if (!opt.target.isClang() && !gccDeploymentTarget)
+  if (!opt.target.isClang() && !gccExtension)
     return passOn();
 
   // The table has -target with a separate value only. Clang ignores
@@ -425,7 +428,7 @@ bool xarch(const ParsedOption &opt) {
   if (fun && selectsTarget(fun))
     return refuse(entry->name, /*allArchs=*/false);
 
-  if (fun == versionMin || fun == targetOS || clangCXXStdlib) {
+  if (fun == versionMin || fun == targetOS || xarchCXXStdlib) {
     const char *value = getJoinedValue(*entry, suffix);
 
     if (!value || !*value) {
@@ -440,18 +443,21 @@ bool xarch(const ParsedOption &opt) {
 
     // The option is not passed on, because buildCompilerCommand() passes the
     // options of the C++ library of each architecture.
-    if (clangCXXStdlib) {
-      CXXStdlib xarchCXXStdlib;
+    if (xarchCXXStdlib) {
+      CXXStdlib archCXXStdlib;
 
-      if (!readCXXStdlib(opt.target, value, xarchCXXStdlib))
+      if (!readCXXStdlib(opt.target, value, archCXXStdlib))
         return false;
+
+      if (gccExtension)
+        warnExtension(("'" + xarchOption + " " + entry->name + "='").c_str());
 
       if (xarchArch == Arch::UNKNOWN_ARCH)
         warn << "argument unused during compilation: '" << xarchOption << " "
              << arg << "'" << warn.endl();
       else
         opt.commandLine.cxxStdlibOptions.push_back(
-            {xarchArch, xarchCXXStdlib});
+            {xarchArch, archCXXStdlib});
 
       return true;
     }
@@ -463,7 +469,7 @@ bool xarch(const ParsedOption &opt) {
     if (targetOSValue && !version.isSet())
       return false;
 
-    if (gccDeploymentTarget)
+    if (gccExtension)
       warnExtension(("'" + xarchOption + " " + entry->name + "='").c_str());
 
     // The option is not passed on, because buildCompilerCommand() passes the

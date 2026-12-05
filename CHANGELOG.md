@@ -6,19 +6,21 @@ All notable changes to OSXCross, newest first.
 
 ### Added
 
-- wrapper: With Clang 16 and later, `-Xarch_<arch> -stdlib=<library>` sets the C++ library of one  
-  architecture of a universal binary, for example  
-  `-arch x86_64 -arch arm64 -Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 -stdlib=libc++`.  
-  The libstdc++ of `build_gcc.sh` now works for each architecture; before, only the first one was  
-  built. With older Clang versions, different libraries for the architectures are an error.  
-  See [Universal binaries](docs/using/toolchain.md#universal-binaries).
-- wrapper: `-Xarch_<arch> -mmacos-version-min=<version>` and  
-  `-Xarch_<arch> -mtargetos=macos<version>` set a per-architecture macOS deployment target.
-  - With Clang, you can set different deployment targets in a universal binary. For example,  
+- wrapper: `-Xarch_<arch>` sets options for individual architectures in a Clang universal build.
+  - Use `-Xarch_<arch>` with `-mmacos-version-min=<version>` or `-mtargetos=macos<version>` to set  
+    an architecture's deployment target. For example,  
     `-arch x86_64 -arch arm64 -mmacos-version-min=10.13 -Xarch_arm64 -mmacos-version-min=13.0`  
     builds x86_64 for macOS 10.13 and arm64 for macOS 13.0.
-  - With GCC (OSXCross extension), the option applies only when `<arch>` matches the target  
-    architecture of the GCC invocation.
+  - With Clang 16 or later:
+    - `-Xarch_<arch> -stdlib=<library>` lets you select a C++ library for each architecture.  
+      For example,  
+      `-arch x86_64 -arch arm64 -Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 -stdlib=libc++`  
+      uses libstdc++ for x86_64 and libc++ for arm64. Older Clang versions require the same C++  
+      library for all architectures.
+    - `-stdlib=gcc-libstdc++` now works with more than one architecture. Before, it limited the build  
+      to the first one.
+  - With GCC (OSXCross extension), `-Xarch_<arch>` applies the option only if `<arch>` matches  
+    GCC's target architecture.
 
   See [Universal binaries](docs/using/toolchain.md#universal-binaries).
 - `osxcross-macports` supports macOS 27. MacPorts no longer has x86_64 packages for macOS 27.

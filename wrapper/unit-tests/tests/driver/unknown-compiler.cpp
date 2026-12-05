@@ -72,6 +72,13 @@ TEST("an unknown compiler: -stdlib= is consumed and not passed on") {
            StringVector({"-mmacosx-version-min=12.0.0", "-c", "a.cpp"}));
 }
 
+TEST("an unknown compiler: -Xarch_<arch> -stdlib= is an error") {
+  Installation inst;
+  checkFailed(inst.run(UnknownXX, {"-Xarch_x86_64", "-stdlib=libc++", "-c",
+                                   "a.cpp"}),
+              "osxcross applies '-stdlib' to all architectures");
+}
+
 TEST("an unknown compiler is started from the PATH") {
   Installation inst;
   const std::string compiler = ut::writeScript("frobnicate", "exit 0\n");

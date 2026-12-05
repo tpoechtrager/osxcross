@@ -282,11 +282,16 @@ variant xarch-version-min-passed-on driver/commandopts.cpp \
   $'                                             targetOSValue});\n\n    return passOn();'
 
 variant xarch-gcc-version-min-passed-on driver/commandopts.cpp \
-  'opt.target.isGCC() && (fun == versionMin || fun == targetOS);' 'false;'
+  '(fun == versionMin || fun == targetOS || fun == cxxStdlib);' \
+  '(fun == cxxStdlib);'
+
+variant xarch-gcc-stdlib-refused driver/commandopts.cpp \
+  '(opt.target.isClang() || opt.target.isGCC()) && fun == cxxStdlib;' \
+  'opt.target.isClang() && fun == cxxStdlib;'
 
 variant xarch-version-min-forwarded driver/commandopts.cpp \
-  'if (fun == versionMin || fun == targetOS || clangCXXStdlib) {' \
-  'if (clangCXXStdlib) {'
+  'if (fun == versionMin || fun == targetOS || xarchCXXStdlib) {' \
+  'if (xarchCXXStdlib) {'
 
 variant xarch-version-min-no-alias driver/commandopts.cpp \
   'const Arch xarchArch = parseArch(opt.val);' \
@@ -369,8 +374,8 @@ variant gcc-libstdcxx-all-archs-passed driver/target/target-cxx-stdlib.cpp \
 # A C++ library for each architecture (Clang 16 and later).
 
 variant xarch-stdlib-for-all-archs driver/commandopts.cpp \
-  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {xarchArch, xarchCXXStdlib});' \
-  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {Arch::UNKNOWN_ARCH, xarchCXXStdlib});'
+  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {xarchArch, archCXXStdlib});' \
+  $'        opt.commandLine.cxxStdlibOptions.push_back(\n            {Arch::UNKNOWN_ARCH, archCXXStdlib});'
 
 variant xarch-stdlib-unused-not-reported driver/target/target-cxx-stdlib.cpp \
   '    if (!used)' '    if (false)'

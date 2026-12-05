@@ -186,9 +186,9 @@ one architecture, for example `-Xarch_x86_64 -stdlib=gcc-libstdc++ -Xarch_arm64 
 arm64 and arm64e get the same library, and so do x86_64 and x86_64h. With older Clang versions,  
 different libraries for the architectures are an error.
 
-With GCC, which builds only one architecture, `-Xarch_<arch>` before `-mmacos-version-min=` or  
-`-mtargetos=` (extension with GCC) applies if `<arch>` is the architecture of the call and is  
-unused otherwise.
+With GCC, which builds only one architecture, `-Xarch_<arch>` before `-mmacos-version-min=`,  
+`-mtargetos=` or `-stdlib=` (extension with GCC) applies if `<arch>` is the architecture of the  
+call and is unused otherwise.
 
 For CMake, see [Universal Binaries](cmake.md#universal-binaries).
 
