@@ -247,7 +247,7 @@ for SDK in "${SDKS[@]}"; do
 
   TMP=$(mktemp -d /tmp/XXXXXXXXXXX)
   SDK_PATH=$(cd -P -- "$SDK" && pwd -P)
-  cp -r "$SDK_PATH" "$TMP/$SDK"
+  cp -R "$SDK_PATH" "$TMP/$SDK"
 
   pushd "$XCODEDIR" &>/dev/null
 
